@@ -134,8 +134,8 @@ async function runImport(user: User) {
     importer.current = file.name;
     renderImport();
     try {
-      const { priv, long } = await route(file);
-      const result = await chooseAndExtract(file, priv, long);
+      const { priv, onDevice, long } = await route(file);
+      const result = await chooseAndExtract(file, priv, onDevice, long);
       saveReceipt(user.uid, client.id, result.receipt, result, file);
     } catch (e) {
       console.warn(file.name, e);
@@ -153,7 +153,7 @@ async function openReceipt(user: User, r: SavedReceipt) {
   renderReview(
     app,
     photo && URL.createObjectURL(photo),
-    { receipt: r, source: r.source, retriedInCloud: r.retriedInCloud },
+    { receipt: r, source: r.source, retriedInCloud: r.retriedInCloud, seconds: r.seconds },
     (receipt) => {
       updateReceipt(user.uid, r.id, receipt);
       renderHome(user);
@@ -185,7 +185,7 @@ async function process(user: User, client: Client, file: File) {
 
   let result: Extraction;
   try {
-    result = await chooseAndExtract(file, priv, long);
+    result = await chooseAndExtract(file, priv, onDevice, long);
   } catch (e) {
     app.innerHTML = `<div class="card"><p>Could not read the receipt: ${esc(String(e))}</p>
       <button id="back">Back</button></div>`;
@@ -206,19 +206,21 @@ async function process(user: User, client: Client, file: File) {
   );
 }
 
-/** Fallback rules (plan.md section 4). */
-async function chooseAndExtract(file: File, priv: boolean, long: boolean): Promise<Extraction> {
+/** Fallback rules (plan.md section 4), timed so the badge can show how long reading took. */
+async function chooseAndExtract(file: File, priv: boolean, onDevice: boolean, long: boolean): Promise<Extraction> {
+  const started = performance.now();
+  const timed = (e: Extraction) => ({ ...e, seconds: Math.round((performance.now() - started) / 1000) });
   // Private mode: the photo never leaves the device; failed checks are highlighted in the review form instead.
-  if (priv) return extract(deviceModel, file);
+  if (priv) return timed(await extract(deviceModel, file, true));
   // Long receipts exceed what the on-device model reads reliably.
-  if (long) return extract(cloudModel, file);
+  if (long) return timed(await extract(cloudModel, file, false));
   const retry = async (reason: unknown) => {
     console.info('Retrying in cloud:', reason);
-    return { ...(await extract(cloudModel, file)), retriedInCloud: true };
+    return { ...(await extract(cloudModel, file, false)), retriedInCloud: true };
   };
   // The SDK throws (instead of falling back) when the on-device model is present but fails.
-  const result = await extract(hybridModel, file).catch(retry);
-  if (result.source !== 'on_device') return result;
+  const result = await extract(hybridModel, file, onDevice).catch(retry);
+  if (result.source !== 'on_device') return timed(result);
   const issues = validate(result.receipt);
-  return Object.keys(issues).length ? retry(issues) : result;
+  return timed(Object.keys(issues).length ? await retry(issues) : result);
 }

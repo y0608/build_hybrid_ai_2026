@@ -3,10 +3,10 @@ import { validate } from '../validate';
 
 export const esc = (v: string | number) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-export const badge = (e: Pick<Extraction, 'source' | 'retriedInCloud'>) =>
+export const badge = (e: Pick<Extraction, 'source' | 'retriedInCloud' | 'seconds'>) =>
   `<span class="badge ${e.source}">${e.source === 'on_device' ? '🔒 Processed on-device' : '☁️ Processed in cloud'}${
     e.retriedInCloud ? ' · retried' : ''
-  }</span>`;
+  }${e.seconds != null ? ` · ${e.seconds} s` : ''}</span>`;
 
 const itemRow = (it: Item) => `
   <tr>
@@ -48,6 +48,9 @@ export function renderReview(
           <thead><tr class="muted"><td>Item</td><td>Qty</td><td>Price</td></tr></thead>
           <tbody>${r.items.map(itemRow).join('')}</tbody>
         </table>
+        ${!r.items.length && e.source === 'on_device'
+          ? '<p class="muted">On-device reading takes the fields the VAT return needs; add line items by hand if you need them.</p>'
+          : ''}
         <p><button type="button" class="secondary" id="add">+ Add item</button></p>
         <div class="row">
           <button type="button" class="secondary" id="cancel">${cancelLabel}</button>

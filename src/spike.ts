@@ -41,6 +41,6 @@ document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
   btn.onclick = () => {
     const file = ($('#file') as HTMLInputElement).files?.[0];
     if (!file) return log('error', 'pick a receipt image first');
-    timed(`${btn.dataset.mode}: ${file.name}`, () => extract(models[btn.dataset.mode!], file));
+    timed(`${btn.dataset.mode}: ${file.name}`, () => extract(models[btn.dataset.mode!], file, btn.dataset.mode !== 'cloud'));
   };
 });
