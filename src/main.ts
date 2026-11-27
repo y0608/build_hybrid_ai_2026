@@ -38,7 +38,7 @@ function renderSignIn() {
       <p>For accountants and bookkeepers who get piles of Bulgarian fiscal receipts by email and chat.
          Import a batch of photos and get the store, EIK, date, total and VAT for each one, sorted by client and month.</p>
       <ul class="points">
-        <li>🔒 <b>Private by default on desktop Chrome:</b> photos are read by Gemini Nano on your laptop and are never uploaded.</li>
+        <li>🔒 <b>Private by default on desktop Chrome:</b> photos are read by Gemini Nano on your laptop, not by a cloud AI. Private mode keeps them on the laptop entirely.</li>
         <li>✅ <b>Checked, not trusted:</b> EIK checksum, date and VAT checks flag the receipts that need a human look.
             On-device results that fail are re-read in the cloud, unless you keep Private mode on.</li>
         <li>📊 <b>Monthly summary per client:</b> total, VAT and net for the VAT return.</li>
@@ -142,7 +142,7 @@ async function runImport(user: User) {
     try {
       const { priv, onDevice, long } = await route(file);
       const result = await chooseAndExtract(file, priv, onDevice, long);
-      saveReceipt(user.uid, client.id, result.receipt, result, file);
+      saveReceipt(user.uid, client.id, result.receipt, result, file, priv);
     } catch (e) {
       console.warn(file.name, e);
       importer.failed.push(file.name);
@@ -155,10 +155,9 @@ async function runImport(user: User) {
 
 async function openReceipt(user: User, r: SavedReceipt) {
   unwatch();
-  const photo = await getPhoto(r.id);
   renderReview(
     app,
-    photo && URL.createObjectURL(photo),
+    await getPhoto(user.uid, r.id),
     { receipt: r, source: r.source, retriedInCloud: r.retriedInCloud, seconds: r.seconds },
     (receipt) => {
       updateReceipt(user.uid, r.id, receipt);
@@ -205,7 +204,7 @@ async function process(user: User, client: Client, file: File) {
     url,
     result,
     (receipt) => {
-      saveReceipt(user.uid, client.id, receipt, result, file);
+      saveReceipt(user.uid, client.id, receipt, result, file, priv);
       renderHome(user);
     },
     () => renderHome(user),

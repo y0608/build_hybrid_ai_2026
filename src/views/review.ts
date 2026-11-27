@@ -29,7 +29,7 @@ export function renderReview(
       <div class="row"><h2>Review</h2>${badge(e)}</div>
       ${imageUrl
         ? `<img class="preview" src="${imageUrl}" alt="Receipt" title="Click to zoom" />`
-        : `<p class="muted no-photo">The photo is kept only in the browser where the receipt was scanned.</p>`}
+        : `<p class="muted no-photo">Read in Private mode: the photo is kept only in the browser that scanned it.</p>`}
       <ul class="issues"></ul>
       <form id="review">
         <label>Store<input name="storeName" value="${esc(r.storeName)}" /></label>
@@ -48,9 +48,6 @@ export function renderReview(
           <thead><tr class="muted"><td>Item</td><td>Qty</td><td>Price</td></tr></thead>
           <tbody>${r.items.map(itemRow).join('')}</tbody>
         </table>
-        ${!r.items.length && e.source === 'on_device'
-          ? '<p class="muted">On-device reading takes the fields the VAT return needs; add line items by hand if you need them.</p>'
-          : ''}
         <p><button type="button" class="secondary" id="add">+ Add item</button></p>
         <div class="row">
           <button type="button" class="secondary" id="cancel">${cancelLabel}</button>

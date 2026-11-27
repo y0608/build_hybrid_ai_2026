@@ -14,13 +14,13 @@ financial documents to a cloud OCR service is something many clients (and GDPR) 
 
 - **Import a batch of photos** (or scan one with the phone camera). Each receipt is read, checked and saved; you can keep
   working while the batch runs.
-- **Read on-device first.** In desktop Chrome, Gemini Nano reads the photo on your laptop. The photo is never uploaded.
+- **Read on-device first.** In desktop Chrome, Gemini Nano reads the photo on your laptop; no cloud AI sees it.
 - **Checked, not trusted.** Every result goes through Bulgarian-specific checks: the EIK checksum, a real date,
   VAT no more than 20 % of the net amount, a total above zero, and line items adding up to the total (when read).
   On-device results that fail are re-read in the cloud. Receipts that still fail are flagged **⚠️ Needs review**, shown first,
   and the failing fields are highlighted in red in the review form.
-- **Private mode.** Switch it on and photos never leave the computer, even when a check fails: you fix the highlighted fields
-  by hand instead.
+- **Private mode.** Switch it on and photos never leave the computer, even when a check fails (you fix the highlighted fields
+  by hand instead), and they aren't archived to your account either.
 - **Clients and months.** Every receipt belongs to a client. The monthly summary shows the receipt count, total, VAT and net,
   which is what goes into the client's VAT return.
 - **Every receipt shows where it was read:** 🔒 on-device or ☁️ cloud (with "retried" when the cloud re-read it), and how long it took.
@@ -50,8 +50,6 @@ What we learned from testing Gemini Nano on real Bulgarian receipts, and what th
 
 - **Nano reads Bulgarian text well, but receipt photos poorly and slowly** (about 44 s for a long receipt on a CPU).
   So on-device results are never trusted blindly: the checks decide whether to escalate to the cloud.
-- **The on-device model reads only the header fields** (store, EIK, date, total, VAT, payment): exactly what the VAT return
-  needs. Writing out every line item in Cyrillic was most of the on-device time. The cloud model also reads line items.
 - **Tall receipts are cut into near-square tiles** before they go to the on-device model, with grayscale and contrast
   boosted for faded thermal paper, so the vision encoder doesn't squeeze the text into an unreadable strip.
 - **Bulgarian is not an officially supported on-device language.** The prompt is in English and declares `en`; the values
@@ -59,10 +57,14 @@ What we learned from testing Gemini Nano on real Bulgarian receipts, and what th
 
 ## Privacy
 
-- On-device reading: the photo stays on the computer. In Private mode this is guaranteed for every receipt.
-- Receipt photos are never uploaded anywhere. They stay in the browser that scanned them (IndexedDB), so you can open a
-  receipt later and compare it with the photo.
-- Only the extracted numbers are stored in Firestore, under your account, readable only by you (security rules).
+- On-device reading: no cloud AI sees the photo. A photo goes to the cloud model only when the on-device result fails a check
+  (or the browser has no on-device model).
+- **Private mode:** the photo never leaves the computer at all. Not to a cloud AI, not to your archive: it stays in the browser
+  that scanned it (IndexedDB).
+- **Photo archive:** outside Private mode, a compressed copy of each photo is kept with the receipt in Firestore, so you can
+  re-check any receipt later from any device. Everything is stored under your account and readable only by you (security rules).
+  (The free Spark plan has no Cloud Storage, so photos are compressed to fit Firestore's 1 MiB document limit and kept in a
+  separate collection, so the receipt list never downloads them.)
 - Firebase App Check (reCAPTCHA Enterprise) protects the AI and database endpoints from abuse.
 
 ## Try it (for judges)

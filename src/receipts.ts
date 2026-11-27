@@ -35,9 +35,10 @@ export const watchClients = (uid: string, cb: (list: Client[]) => void) =>
 // Derived fields, recomputed on every save: a receipt still failing checks stays flagged for review.
 const derived = (r: Receipt) => ({ month: r.date.slice(0, 7), needsReview: Object.keys(validate(r)).length > 0 });
 
-export function saveReceipt(uid: string, clientId: string, receipt: Receipt, e: Extraction, photo: Blob) {
+/** `keepLocal`: Private mode, so the photo stays in this browser instead of the account's archive. */
+export function saveReceipt(uid: string, clientId: string, receipt: Receipt, e: Extraction, photo: Blob, keepLocal: boolean) {
   const ref = doc(receipts(uid));
-  putPhoto(ref.id, photo);
+  putPhoto(uid, ref.id, photo, keepLocal);
   setDoc(ref, {
     ...receipt,
     ...derived(receipt),
@@ -53,7 +54,7 @@ export const updateReceipt = (uid: string, id: string, receipt: Receipt) =>
   updateDoc(doc(receipts(uid), id), { ...receipt, ...derived(receipt) });
 
 export function deleteReceipt(uid: string, id: string) {
-  deletePhoto(id);
+  deletePhoto(uid, id);
   deleteDoc(doc(receipts(uid), id));
 }
 

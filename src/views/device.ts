@@ -23,7 +23,7 @@ export async function renderDevice(el: HTMLElement) {
     return;
   }
   el.innerHTML = `
-    <p>🔒 <b>Read receipts on this computer:</b> client photos never leave it. One-time model download (~4 GB).</p>
+    <p>🔒 <b>Read receipts on this computer:</b> no cloud AI sees client photos. One-time model download (~4 GB).</p>
     <p class="muted">Until then, receipts are processed in the cloud.</p>
     <button id="enable">${status === 'downloading' ? 'Show download progress' : 'Enable'}</button>
     <progress hidden max="1" value="0"></progress>`;

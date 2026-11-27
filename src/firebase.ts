@@ -3,7 +3,7 @@ import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-ch
 import { getAuth } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache } from 'firebase/firestore';
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode, type InferenceMode as Mode } from 'firebase/ai';
-import { HEADER_SCHEMA, RECEIPT_SCHEMA } from './extract';
+import { RECEIPT_SCHEMA } from './extract';
 
 const env = import.meta.env;
 
@@ -39,7 +39,7 @@ const model = (mode: Mode) =>
     mode,
     onDeviceParams: {
       createOptions,
-      promptOptions: { responseConstraint: HEADER_SCHEMA },
+      promptOptions: { responseConstraint: RECEIPT_SCHEMA },
     },
     inCloudParams: {
       model: 'gemini-3.5-flash-lite',

@@ -16,12 +16,13 @@ the reading can happen on the accountant's own computer, with the cloud only as 
 
 Receipt Scanner turns batches of Bulgarian fiscal receipt photos into VAT-ready numbers, organised by client and month.
 - Import many photos at once (or scan one with a phone camera). Each is read, checked and saved in the background.
-- In desktop Chrome, Gemini Nano reads the photo on-device; the photo is never uploaded.
+- In desktop Chrome, Gemini Nano reads the photo on-device; no cloud AI sees it unless a check fails.
 - Every result is checked: EIK checksum, valid date, VAT at most 20 % of net, total above zero, line items adding up.
   Failing on-device results are re-read in the cloud; receipts that still fail are flagged for review with the failing
   fields highlighted.
 - Private mode never sends a photo to the cloud: failing fields are highlighted for manual correction instead.
-- A monthly summary per client: receipt count, total, VAT and net.
+- A monthly summary per client (receipt count, total, VAT, net) with CSV export for Bulgarian Excel.
+- Every receipt keeps its photo, so the accountant can open it later and double-check against the original.
 - Every receipt shows whether it was read on-device or in the cloud, whether it was retried, and how long it took.
 
 ## How we built it
@@ -40,8 +41,6 @@ Receipt Scanner turns batches of Bulgarian fiscal receipt photos into VAT-ready 
 - **Gemini Nano reads Bulgarian text well but receipt photos poorly.** Our first test: the total right, the VAT, date and EIK
   wrong, item names invented, about 44 s on a CPU. We tried local OCR (Tesseract) to feed Nano text instead; thermal-paper
   photos were too noisy. So we designed for it: on-device results are verified, not trusted.
-- **Speed.** Writing out every line item in Cyrillic was most of the on-device time. The on-device model now reads only the
-  header fields the VAT return needs; the cloud also reads line items.
 - **Tall receipts.** The vision encoder squeezes a long receipt into an unreadable strip, so on-device images are cut into
   near-square tiles with contrast boosted for faded thermal print.
 - **Bulgarian isn't an officially supported on-device language.** We declare English, prompt in English and ask for values
@@ -53,12 +52,13 @@ Receipt Scanner turns batches of Bulgarian fiscal receipt photos into VAT-ready 
 
 - The fallback is decided by domain knowledge (Bulgarian EIK checksum, VAT ceilings), not just availability.
 - Private mode gives a real guarantee: photos never leave the computer, and the app is honest about what it couldn't verify.
+- Every receipt keeps its photo for re-checking later, on the free plan, without Cloud Storage.
 - A complete product on the free plan: clients, batch import, review queue, monthly summary, installable.
 
 ## What we learned
 
-On-device models are good enough to be the first pass when you can check their work. Being explicit about what the
-small model does (the header) and what the cloud does (everything else) mattered more than prompt tuning.
+On-device models are good enough to be the first pass when you can check their work. Cheap, domain-specific checks
+(a checksum, a VAT ceiling) turned an unreliable small model into a useful one, and told us exactly when the cloud was worth it.
 
 ## What's next
 
