@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { getAuth } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache } from 'firebase/firestore';
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode, type InferenceMode as Mode } from 'firebase/ai';
@@ -17,7 +17,7 @@ export const app = initializeApp({
 // On localhost the SDK prints a debug token to the console; register it in Firebase console → App Check.
 if (env.DEV) (self as any).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
 initializeAppCheck(app, {
-  provider: new ReCaptchaV3Provider(env.VITE_RECAPTCHA_SITE_KEY),
+  provider: new ReCaptchaEnterpriseProvider(env.VITE_RECAPTCHA_SITE_KEY),
   isTokenAutoRefreshEnabled: true,
 });
 
@@ -27,11 +27,18 @@ export const db = initializeFirestore(app, { localCache: persistentLocalCache() 
 
 const ai = getAI(app, { backend: new GoogleAIBackend() });
 
+const createOptions = { expectedInputs: [{ type: 'image' as const }, { type: 'text' as const, languages: ['en'] }] };
+
+export type DeviceStatus = 'available' | 'downloadable' | 'downloading' | 'unavailable';
+/** Chrome's on-device model state; browsers without the Prompt API (Brave, Android, Safari) report 'unavailable'. */
+export const deviceStatus = (): Promise<DeviceStatus> =>
+  'LanguageModel' in self ? (self as any).LanguageModel.availability(createOptions) : Promise.resolve('unavailable');
+
 const model = (mode: Mode) =>
   getGenerativeModel(ai, {
     mode,
     onDeviceParams: {
-      createOptions: { expectedInputs: [{ type: 'image' }, { type: 'text', languages: ['en'] }] },
+      createOptions,
       promptOptions: { responseConstraint: RECEIPT_SCHEMA },
     },
     inCloudParams: {

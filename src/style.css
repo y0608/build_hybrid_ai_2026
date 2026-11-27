@@ -40,3 +40,10 @@ button.small { padding: 0.3rem 0.7rem; font-size: 0.85rem; }
 h2 { font-size: 1.05rem; }
 .receipt .row + .row { margin-top: 0.6rem; }
 .amount { text-align: right; font-weight: 600; font-size: 1.1rem; }
+.warn { border-color: #d93025 !important; background: #fce8e6; }
+table.warn { outline: 2px solid #d93025; border-radius: 0.4rem; }
+.issues { color: #b3261e; padding-left: 1.2rem; margin: 0 0 1rem; }
+.issues:empty { display: none; }
+.toggle { display: flex; gap: 0.4rem; align-items: center; margin: 0; color: inherit; font-size: 0.95rem; }
+.toggle input { width: auto; margin: 0; }
+progress { width: 100%; }

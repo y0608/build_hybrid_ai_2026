@@ -1,4 +1,5 @@
 import type { Extraction, Item, Receipt } from '../extract';
+import { validate } from '../validate';
 
 export const esc = (v: string | number) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
@@ -26,6 +27,7 @@ export function renderReview(
     <div class="card">
       <div class="row"><h2>Review</h2>${badge(e)}</div>
       <img class="preview" src="${imageUrl}" alt="Receipt" />
+      <ul class="issues"></ul>
       <form id="review">
         <label>Store<input name="storeName" value="${esc(r.storeName)}" /></label>
         <div class="grid">
@@ -56,6 +58,17 @@ export function renderReview(
   form.querySelector<HTMLButtonElement>('#add')!.onclick = () =>
     tbody.insertAdjacentHTML('beforeend', itemRow({ name: '', qty: 1, price: 0 }));
   form.querySelector<HTMLButtonElement>('#cancel')!.onclick = onCancel;
+
+  // Highlight fields that fail the checks, live as the user corrects them.
+  const issuesEl = app.querySelector<HTMLUListElement>('.issues')!;
+  const check = () => {
+    const issues = validate(readForm(form));
+    form.querySelectorAll<HTMLElement>('[name]').forEach((el) => el.classList.toggle('warn', (el as HTMLInputElement).name in issues));
+    form.querySelector('.items')!.classList.toggle('warn', 'items' in issues);
+    issuesEl.innerHTML = Object.values(issues).map((m) => `<li>⚠️ ${m}</li>`).join('');
+  };
+  form.oninput = check;
+  check();
   form.onsubmit = (ev) => {
     ev.preventDefault();
     form.querySelector<HTMLButtonElement>('[type=submit]')!.disabled = true;
