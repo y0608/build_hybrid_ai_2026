@@ -8,6 +8,7 @@ const monthName = (m: string) =>
 export function renderSummary(el: HTMLElement, months: string[], month: string, list: SavedReceipt[], onMonth: (m: string) => void) {
   const total = list.reduce((a, r) => a + r.total, 0);
   const vat = list.reduce((a, r) => a + r.vat, 0);
+  const flagged = list.filter((r) => r.needsReview).length;
   el.innerHTML = `
     <div class="row">
       <h2>Monthly summary</h2>
@@ -18,6 +19,7 @@ export function renderSummary(el: HTMLElement, months: string[], month: string, 
       <div><span class="muted">Total</span><b>${eur(total)}</b></div>
       <div><span class="muted">VAT / ДДС</span><b>${eur(vat)}</b></div>
       <div><span class="muted">Net</span><b>${eur(total - vat)}</b></div>
-    </div>`;
+    </div>
+    ${flagged ? `<p class="review-count">⚠️ ${flagged} receipt${flagged > 1 ? 's' : ''} need${flagged > 1 ? '' : 's'} review before these numbers are final.</p>` : ''}`;
   el.querySelector<HTMLSelectElement>('#month')!.onchange = (e) => onMonth((e.target as HTMLSelectElement).value);
 }

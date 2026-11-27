@@ -1,6 +1,8 @@
-import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Extraction, Receipt } from './extract';
+import { deletePhoto, putPhoto } from './photos';
+import { validate } from './validate';
 
 export interface Client { id: string; name: string }
 
@@ -10,12 +12,14 @@ export interface SavedReceipt extends Receipt {
   month: string;
   source: Extraction['source'];
   retriedInCloud: boolean;
+  needsReview: boolean;
 }
 
 const clients = (uid: string) => collection(db, 'users', uid, 'clients');
 const receipts = (uid: string) => collection(db, 'users', uid, 'receipts');
 
-/** Returns the new id right away (not awaited, like saveReceipt): the offline cache lands the write locally first. */
+// Writes are not awaited: the offline cache lands them locally first and the lists update immediately.
+
 export function addClient(uid: string, name: string) {
   const ref = doc(clients(uid));
   setDoc(ref, { name, createdAt: serverTimestamp() });
@@ -27,25 +31,37 @@ export const watchClients = (uid: string, cb: (list: Client[]) => void) =>
     cb(snap.docs.map((d) => ({ id: d.id, name: d.data().name }))),
   );
 
-export function saveReceipt(uid: string, clientId: string, receipt: Receipt, e: Extraction) {
-  return addDoc(receipts(uid), {
+// Derived fields, recomputed on every save: a receipt still failing checks stays flagged for review.
+const derived = (r: Receipt) => ({ month: r.date.slice(0, 7), needsReview: Object.keys(validate(r)).length > 0 });
+
+export function saveReceipt(uid: string, clientId: string, receipt: Receipt, e: Extraction, photo: Blob) {
+  const ref = doc(receipts(uid));
+  putPhoto(ref.id, photo);
+  setDoc(ref, {
     ...receipt,
+    ...derived(receipt),
     clientId,
-    month: receipt.date.slice(0, 7),
     source: e.source,
     retriedInCloud: !!e.retriedInCloud,
     createdAt: serverTimestamp(),
   });
 }
 
-export const deleteReceipt = (uid: string, id: string) => deleteDoc(doc(receipts(uid), id));
+export const updateReceipt = (uid: string, id: string, receipt: Receipt) =>
+  updateDoc(doc(receipts(uid), id), { ...receipt, ...derived(receipt) });
+
+export function deleteReceipt(uid: string, id: string) {
+  deletePhoto(id);
+  deleteDoc(doc(receipts(uid), id));
+}
 
 // Sorted here rather than with orderBy: equality filter + orderBy on another field would need a composite index.
+// Receipts that need review come first, then newest date first.
 export const watchReceipts = (uid: string, clientId: string, cb: (list: SavedReceipt[]) => void) =>
   onSnapshot(query(receipts(uid), where('clientId', '==', clientId)), (snap) =>
     cb(
       snap.docs
         .map((d) => ({ id: d.id, ...d.data() }) as SavedReceipt)
-        .sort((a, b) => b.date.localeCompare(a.date)),
+        .sort((a, b) => Number(!!b.needsReview) - Number(!!a.needsReview) || b.date.localeCompare(a.date)),
     ),
   );

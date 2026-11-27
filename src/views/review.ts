@@ -17,16 +17,19 @@ const itemRow = (it: Item) => `
 
 export function renderReview(
   app: HTMLElement,
-  imageUrl: string,
+  imageUrl: string | undefined,
   e: Extraction,
   onSave: (r: Receipt) => void,
   onCancel: () => void,
+  cancelLabel = 'Discard',
 ) {
   const r = e.receipt;
   app.innerHTML = `
     <div class="card">
       <div class="row"><h2>Review</h2>${badge(e)}</div>
-      <img class="preview" src="${imageUrl}" alt="Receipt" />
+      ${imageUrl
+        ? `<img class="preview" src="${imageUrl}" alt="Receipt" title="Click to zoom" />`
+        : `<p class="muted no-photo">The photo is kept only in the browser where the receipt was scanned.</p>`}
       <ul class="issues"></ul>
       <form id="review">
         <label>Store<input name="storeName" value="${esc(r.storeName)}" /></label>
@@ -47,12 +50,14 @@ export function renderReview(
         </table>
         <p><button type="button" class="secondary" id="add">+ Add item</button></p>
         <div class="row">
-          <button type="button" class="secondary" id="cancel">Discard</button>
+          <button type="button" class="secondary" id="cancel">${cancelLabel}</button>
           <button type="submit">Save</button>
         </div>
       </form>
     </div>`;
 
+  const img = app.querySelector<HTMLImageElement>('.preview');
+  if (img) img.onclick = () => img.classList.toggle('zoom');
   const form = app.querySelector<HTMLFormElement>('#review')!;
   const tbody = form.querySelector('tbody')!;
   form.querySelector<HTMLButtonElement>('#add')!.onclick = () =>

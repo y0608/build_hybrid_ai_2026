@@ -1,7 +1,10 @@
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, cloudModel, deviceModel, deviceStatus, hybridModel } from './firebase';
 import { extract, type Extraction } from './extract';
-import { addClient, deleteReceipt, saveReceipt, watchClients, watchReceipts, type Client, type SavedReceipt } from './receipts';
+import { getPhoto } from './photos';
+import {
+  addClient, deleteReceipt, saveReceipt, updateReceipt, watchClients, watchReceipts, type Client, type SavedReceipt,
+} from './receipts';
 import { renderClients } from './views/clients';
 import { validate } from './validate';
 import { privateMode, renderDevice } from './views/device';
@@ -12,6 +15,9 @@ import { esc, renderReview } from './views/review';
 const app = document.querySelector<HTMLElement>('#app')!;
 const account = document.querySelector<HTMLElement>('#account')!;
 let unwatch = () => {};
+
+// Mass import runs in the background and keeps going while the user opens or edits other receipts.
+const importer = { queue: [] as { file: File; client: Client }[], current: '', done: 0, total: 0, failed: [] as string[] };
 
 onAuthStateChanged(auth, (user) => {
   unwatch();
@@ -41,8 +47,13 @@ function renderHome(user: User) {
     <div class="card" id="clients"><p class="muted">Loading clients…</p></div>
     <div id="main" hidden>
       <div class="card">
-        <button class="big" id="scan">📷 Scan receipt</button>
+        <div class="actions">
+          <button class="big" id="scan">📷 Scan receipt</button>
+          <button class="big secondary" id="import">🗂 Import photos</button>
+        </div>
         <input id="file" type="file" accept="image/*" capture="environment" hidden />
+        <input id="files" type="file" accept="image/*" multiple hidden />
+        <div id="import-progress"></div>
       </div>
       <div class="card" id="device"></div>
       <div class="card" id="summary" hidden></div>
@@ -53,13 +64,24 @@ function renderHome(user: User) {
   const listEl = app.querySelector<HTMLElement>('#list')!;
   const summaryEl = app.querySelector<HTMLElement>('#summary')!;
   const file = app.querySelector<HTMLInputElement>('#file')!;
+  const files = app.querySelector<HTMLInputElement>('#files')!;
   app.querySelector<HTMLButtonElement>('#scan')!.onclick = () => file.click();
+  app.querySelector<HTMLButtonElement>('#import')!.onclick = () => files.click();
   renderDevice(app.querySelector<HTMLElement>('#device')!);
+  renderImport();
 
   let unwatchList = () => {};
   const selectClient = (client: Client) => {
     localStorage.setItem('clientId', client.id);
     file.onchange = () => file.files?.[0] && process(user, client, file.files[0]);
+    files.onchange = () => {
+      if (!importer.queue.length && !importer.current) Object.assign(importer, { done: 0, total: 0, failed: [] });
+      const added = [...(files.files ?? [])].map((f) => ({ file: f, client }));
+      importer.queue.push(...added);
+      importer.total += added.length;
+      files.value = '';
+      runImport(user);
+    };
     unwatchList();
     let all: SavedReceipt[] = [];
     let month = '';
@@ -70,7 +92,7 @@ function renderHome(user: User) {
       const inMonth = all.filter((r) => r.month === month);
       summaryEl.hidden = !all.length;
       if (all.length) renderSummary(summaryEl, months, month, inMonth, (m) => ((month = m), show()));
-      renderList(listEl, inMonth, (id) => deleteReceipt(user.uid, id));
+      renderList(listEl, inMonth, (r) => openReceipt(user, r), (id) => deleteReceipt(user.uid, id));
     };
     unwatchList = watchReceipts(user.uid, client.id, (list) => ((all = list), show()));
   };
@@ -86,12 +108,72 @@ function renderHome(user: User) {
   };
 }
 
+/** Progress of the background import, drawn into the home screen whenever it is showing. */
+function renderImport() {
+  const el = document.querySelector<HTMLElement>('#import-progress');
+  if (!el) return;
+  document.querySelector<HTMLButtonElement>('#scan')!.disabled = !!importer.current;
+  const { done, total, failed, current } = importer;
+  if (!total) return void (el.innerHTML = '');
+  el.innerHTML = current
+    ? `<p class="muted">Reading ${done + 1} of ${total}: ${esc(current)}…</p><progress max="${total}" value="${done}"></progress>`
+    : `<div class="row"><p class="muted">Imported ${total - failed.length} of ${total} receipts. Ones that need review are flagged ⚠️ at the top of their month.
+         ${failed.length ? `<br>Could not read: ${failed.map(esc).join(', ')}` : ''}</p>
+       <button class="secondary small" id="dismiss">OK</button></div>`;
+  el.querySelector<HTMLButtonElement>('#dismiss')?.addEventListener('click', () => {
+    importer.total = 0;
+    renderImport();
+  });
+}
+
+/** Reads queued photos one at a time (on-device inference is sequential; also stays under cloud rate limits). */
+async function runImport(user: User) {
+  if (importer.current) return;
+  while (importer.queue.length) {
+    const { file, client } = importer.queue.shift()!;
+    importer.current = file.name;
+    renderImport();
+    try {
+      const { priv, long } = await route(file);
+      const result = await chooseAndExtract(file, priv, long);
+      saveReceipt(user.uid, client.id, result.receipt, result, file);
+    } catch (e) {
+      console.warn(file.name, e);
+      importer.failed.push(file.name);
+    }
+    importer.done++;
+  }
+  importer.current = '';
+  renderImport();
+}
+
+async function openReceipt(user: User, r: SavedReceipt) {
+  unwatch();
+  const photo = await getPhoto(r.id);
+  renderReview(
+    app,
+    photo && URL.createObjectURL(photo),
+    { receipt: r, source: r.source, retriedInCloud: r.retriedInCloud },
+    (receipt) => {
+      updateReceipt(user.uid, r.id, receipt);
+      renderHome(user);
+    },
+    () => renderHome(user),
+    'Back',
+  );
+}
+
+/** What the fallback rules need to know about this photo and browser. */
+async function route(file: File) {
+  const [status, { width, height }] = await Promise.all([deviceStatus(), createImageBitmap(file)]);
+  const priv = privateMode() && status !== 'unavailable';
+  return { priv, onDevice: priv || status === 'available', long: height > 3 * width };
+}
+
 async function process(user: User, client: Client, file: File) {
   unwatch();
   const url = URL.createObjectURL(file);
-  const [status, { width, height }] = await Promise.all([deviceStatus(), createImageBitmap(file)]);
-  const priv = privateMode() && status !== 'unavailable';
-  const onDevice = priv || status === 'available';
+  const { priv, onDevice, long } = await route(file);
   app.innerHTML = `
     <div class="card">
       <p class="muted">Client: <b>${esc(client.name)}</b></p>
@@ -103,9 +185,9 @@ async function process(user: User, client: Client, file: File) {
 
   let result: Extraction;
   try {
-    result = await chooseAndExtract(file, priv, height > 3 * width);
+    result = await chooseAndExtract(file, priv, long);
   } catch (e) {
-    app.innerHTML = `<div class="card"><p>Could not read the receipt: ${String(e).replace(/</g, '&lt;')}</p>
+    app.innerHTML = `<div class="card"><p>Could not read the receipt: ${esc(String(e))}</p>
       <button id="back">Back</button></div>`;
     app.querySelector<HTMLButtonElement>('#back')!.onclick = () => renderHome(user);
     return;
@@ -117,8 +199,7 @@ async function process(user: User, client: Client, file: File) {
     url,
     result,
     (receipt) => {
-      // Not awaited: with the offline cache the write lands locally first and the list updates immediately.
-      saveReceipt(user.uid, client.id, receipt, result);
+      saveReceipt(user.uid, client.id, receipt, result, file);
       renderHome(user);
     },
     () => renderHome(user),

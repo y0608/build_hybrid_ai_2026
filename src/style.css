@@ -56,3 +56,14 @@ progress { width: 100%; }
 .stats div { display: flex; flex-direction: column; gap: 0.2rem; }
 .stats b { font-size: 1.1rem; }
 @media (max-width: 30rem) { .stats { grid-template-columns: 1fr 1fr; } }
+.receipt { cursor: pointer; }
+.receipt:hover { border-color: var(--accent); }
+.receipt.flagged { border-left: 4px solid #d93025; }
+.badge.review { background: #fce8e6; color: #b3261e; }
+.preview { cursor: zoom-in; }
+.preview.zoom { max-height: none; cursor: zoom-out; }
+.no-photo { text-align: center; padding: 1rem; background: #f1f3f4; border-radius: 0.5rem; margin-bottom: 1rem; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+#import-progress:not(:empty) { margin-top: 0.75rem; }
+#import-progress p { margin: 0 0 0.4rem; }
+.review-count { color: #b3261e; margin: 0.6rem 0 0; }
