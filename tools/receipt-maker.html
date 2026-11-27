@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fictional receipt maker</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 1.5rem; display: flex; gap: 2rem; flex-wrap: wrap; }
+      .controls { max-width: 22rem; }
+      .controls > * { margin-bottom: 0.75rem; }
+      button { margin-right: 0.25rem; }
+      canvas { box-shadow: 0 2px 12px #0003; max-width: 100%; }
+      pre { background: #f4f4f4; padding: 0.75rem; font-size: 0.8rem; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div class="controls">
+      <h1>Fictional receipt maker</h1>
+      <p>Made-up shops only: safe for testing, the repo and the demo video.</p>
+      <div>
+        <button data-preset="bg-short">BG short</button>
+        <button data-preset="bg-long">BG long</button>
+        <button data-preset="en-short">EN short</button>
+      </div>
+      <div>
+        <label><input type="radio" name="pay" value="cash" checked /> cash</label>
+        <label><input type="radio" name="pay" value="card" /> card</label>
+        <label><input type="checkbox" id="photo" /> photo look (random surface, tilt, lighting, noise)</label>
+      </div>
+      <div>
+        <button id="again">🎲 Randomize</button>
+        <button id="bg">🎲 Background</button>
+        <button id="download">⬇ Download JPG</button>
+      </div>
+      <p><b>Ground truth</b> (compare with what the app extracts):</p>
+      <pre id="truth"></pre>
+    </div>
+    <canvas id="c"></canvas>
+    <script type="module" src="./receipt-maker.ts"></script>
+  </body>
+</html>

@@ -12,6 +12,7 @@ $('#status').textContent = LM ? await LM.availability({ expectedInputs: [{ type:
 
 async function timed(label: string, fn: () => Promise<unknown>) {
   const t = performance.now();
+  log(`${label} started…`, '');
   try {
     const value = await fn();
     log(`${label} (${Math.round(performance.now() - t)} ms)`, value);

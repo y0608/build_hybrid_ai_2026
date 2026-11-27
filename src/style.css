@@ -1,0 +1,38 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1d2125;
+  background: #f6f7f9;
+  --accent: #1a73e8;
+}
+body { margin: 0; }
+header { background: #fff; border-bottom: 1px solid #e3e5e8; padding: 0.75rem 1rem; }
+header h1 { margin: 0; font-size: 1.15rem; }
+main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+
+button {
+  font: inherit; border: 0; border-radius: 0.5rem; padding: 0.6rem 1rem;
+  background: var(--accent); color: #fff; cursor: pointer;
+}
+button.secondary { background: #e8eaed; color: #1d2125; }
+button:disabled { opacity: 0.5; cursor: default; }
+.big { width: 100%; padding: 1.1rem; font-size: 1.1rem; }
+
+.card { background: #fff; border: 1px solid #e3e5e8; border-radius: 0.75rem; padding: 1rem; margin-bottom: 1rem; }
+.muted { color: #5f6368; font-size: 0.9rem; }
+.preview { max-width: 100%; max-height: 16rem; display: block; margin: 0 auto 1rem; border-radius: 0.5rem; }
+
+label { display: block; font-size: 0.85rem; color: #5f6368; margin-bottom: 0.75rem; }
+input, select {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 0.25rem;
+  font: inherit; padding: 0.5rem; border: 1px solid #ccd0d5; border-radius: 0.4rem; background: #fff;
+}
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.75rem; }
+.items { width: 100%; border-collapse: collapse; }
+.items td { padding: 0.2rem; }
+.items input { margin: 0; }
+.items .num { width: 5rem; }
+.row { display: flex; gap: 0.5rem; justify-content: space-between; align-items: center; }
+
+.badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 1rem; font-size: 0.8rem; font-weight: 600; }
+.badge.on_device { background: #e6f4ea; color: #137333; }
+.badge.in_cloud { background: #e8f0fe; color: #1967d2; }
