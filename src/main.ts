@@ -1,11 +1,12 @@
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, cloudModel, deviceModel, deviceStatus, hybridModel } from './firebase';
 import { extract, type Extraction } from './extract';
-import { deleteReceipt, saveReceipt, watchReceipts } from './receipts';
+import { addClient, deleteReceipt, saveReceipt, watchClients, watchReceipts, type Client } from './receipts';
+import { renderClients } from './views/clients';
 import { validate } from './validate';
 import { privateMode, renderDevice } from './views/device';
 import { renderList } from './views/list';
-import { renderReview } from './views/review';
+import { esc, renderReview } from './views/review';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 const account = document.querySelector<HTMLElement>('#account')!;
@@ -36,22 +37,45 @@ function renderSignIn() {
 
 function renderHome(user: User) {
   app.innerHTML = `
-    <div class="card">
-      <button class="big" id="scan">📷 Scan receipt</button>
-      <input id="file" type="file" accept="image/*" capture="environment" hidden />
-    </div>
-    <div class="card" id="device"></div>
-    <h2>Receipts</h2>
-    <div id="list"><p class="muted">Loading…</p></div>`;
+    <div class="card" id="clients"><p class="muted">Loading clients…</p></div>
+    <div id="main" hidden>
+      <div class="card">
+        <button class="big" id="scan">📷 Scan receipt</button>
+        <input id="file" type="file" accept="image/*" capture="environment" hidden />
+      </div>
+      <div class="card" id="device"></div>
+      <h2>Receipts</h2>
+      <div id="list"><p class="muted">Loading…</p></div>
+    </div>`;
+  const clientsEl = app.querySelector<HTMLElement>('#clients')!;
+  const main = app.querySelector<HTMLElement>('#main')!;
+  const listEl = app.querySelector<HTMLElement>('#list')!;
   const file = app.querySelector<HTMLInputElement>('#file')!;
   app.querySelector<HTMLButtonElement>('#scan')!.onclick = () => file.click();
   renderDevice(app.querySelector<HTMLElement>('#device')!);
-  file.onchange = () => file.files?.[0] && process(user, file.files[0]);
-  const listEl = app.querySelector<HTMLElement>('#list')!;
-  unwatch = watchReceipts(user.uid, (list) => renderList(listEl, list, (id) => deleteReceipt(user.uid, id)));
+
+  let unwatchList = () => {};
+  const selectClient = (client: Client) => {
+    localStorage.setItem('clientId', client.id);
+    file.onchange = () => file.files?.[0] && process(user, client, file.files[0]);
+    unwatchList();
+    unwatchList = watchReceipts(user.uid, client.id, (list) =>
+      renderList(listEl, list, (id) => deleteReceipt(user.uid, id)),
+    );
+  };
+  const unwatchClients = watchClients(user.uid, (list) => {
+    const current = list.find((c) => c.id === localStorage.getItem('clientId')) ?? list[0];
+    main.hidden = !current;
+    renderClients(clientsEl, list, current, (name) => localStorage.setItem('clientId', addClient(user.uid, name)), selectClient);
+    if (current) selectClient(current);
+  });
+  unwatch = () => {
+    unwatchClients();
+    unwatchList();
+  };
 }
 
-async function process(user: User, file: File) {
+async function process(user: User, client: Client, file: File) {
   unwatch();
   const url = URL.createObjectURL(file);
   const [status, { width, height }] = await Promise.all([deviceStatus(), createImageBitmap(file)]);
@@ -59,6 +83,7 @@ async function process(user: User, file: File) {
   const onDevice = priv || status === 'available';
   app.innerHTML = `
     <div class="card">
+      <p class="muted">Client: <b>${esc(client.name)}</b></p>
       <img class="preview" src="${url}" alt="Receipt" />
       <p class="muted">${onDevice ? '🔒 Reading on your device…' : '☁️ Reading in the cloud…'} <span id="secs"></span></p>
     </div>`;
@@ -82,7 +107,7 @@ async function process(user: User, file: File) {
     result,
     (receipt) => {
       // Not awaited: with the offline cache the write lands locally first and the list updates immediately.
-      saveReceipt(user.uid, receipt, result);
+      saveReceipt(user.uid, client.id, receipt, result);
       renderHome(user);
     },
     () => renderHome(user),

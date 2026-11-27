@@ -47,3 +47,7 @@ table.warn { outline: 2px solid #d93025; border-radius: 0.4rem; }
 .toggle { display: flex; gap: 0.4rem; align-items: center; margin: 0; color: inherit; font-size: 0.95rem; }
 .toggle input { width: auto; margin: 0; }
 progress { width: 100%; }
+.client { flex: 1; margin: 0; }
+#add { margin-top: 0.75rem; align-items: end; }
+.row[hidden] + #add { margin-top: 0; }
+[hidden] { display: none !important; }
