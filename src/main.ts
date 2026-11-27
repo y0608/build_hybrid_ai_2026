@@ -97,7 +97,7 @@ function renderHome(user: User) {
       if (!months.includes(month)) month = months[0];
       const inMonth = all.filter((r) => r.month === month);
       summaryEl.hidden = !all.length;
-      if (all.length) renderSummary(summaryEl, months, month, inMonth, (m) => ((month = m), show()));
+      if (all.length) renderSummary(summaryEl, client.name, months, month, inMonth, (m) => ((month = m), show()));
       renderList(listEl, inMonth, (r) => openReceipt(user, r), (id) => deleteReceipt(user.uid, id));
     };
     unwatchList = watchReceipts(user.uid, client.id, (list) => ((all = list), show()));
