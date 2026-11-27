@@ -158,7 +158,7 @@ async function openReceipt(user: User, r: SavedReceipt) {
   renderReview(
     app,
     await getPhoto(user.uid, r.id),
-    { receipt: r, source: r.source, retriedInCloud: r.retriedInCloud, seconds: r.seconds },
+    { receipt: r, source: r.source, retriedInCloud: r.retriedInCloud, retryReason: r.retryReason, seconds: r.seconds },
     (receipt) => {
       updateReceipt(user.uid, r.id, receipt);
       renderHome(user);
@@ -183,14 +183,16 @@ async function process(user: User, client: Client, file: File) {
     <div class="card">
       <p class="muted">Client: <b>${esc(client.name)}</b></p>
       <img class="preview" src="${url}" alt="Receipt" />
-      <p class="muted">${onDevice ? '🔒 Reading on your device…' : '☁️ Reading in the cloud…'} <span id="secs"></span></p>
+      <p class="muted"><span id="reading">${onDevice ? '🔒 Reading on your device…' : '☁️ Reading in the cloud…'}</span> <span id="secs"></span></p>
     </div>`;
   const started = Date.now();
   const timer = setInterval(() => (app.querySelector('#secs')!.textContent = `${Math.round((Date.now() - started) / 1000)} s`), 1000);
 
   let result: Extraction;
   try {
-    result = await chooseAndExtract(file, priv, onDevice, long);
+    result = await chooseAndExtract(file, priv, onDevice, long, (reason) => {
+      app.querySelector('#reading')!.textContent = `${reason}. ☁️ Re-reading in the cloud…`;
+    });
   } catch (e) {
     app.innerHTML = `<div class="card"><p>Could not read the receipt: ${esc(String(e))}</p>
       <button id="back">Back</button></div>`;
@@ -212,20 +214,30 @@ async function process(user: User, client: Client, file: File) {
 }
 
 /** Fallback rules (plan.md section 4), timed so the badge can show how long reading took. */
-async function chooseAndExtract(file: File, priv: boolean, onDevice: boolean, long: boolean): Promise<Extraction> {
+async function chooseAndExtract(
+  file: File,
+  priv: boolean,
+  onDevice: boolean,
+  long: boolean,
+  onRetry: (reason: string) => void = () => {},
+): Promise<Extraction> {
   const started = performance.now();
   const timed = (e: Extraction) => ({ ...e, seconds: Math.round((performance.now() - started) / 1000) });
   // Private mode: the photo never leaves the device; failed checks are highlighted in the review form instead.
   if (priv) return timed(await extract(deviceModel, file, true));
   // Long receipts exceed what the on-device model reads reliably.
   if (long) return timed(await extract(cloudModel, file, false));
-  const retry = async (reason: unknown) => {
-    console.info('Retrying in cloud:', reason);
-    return { ...(await extract(cloudModel, file, false)), retriedInCloud: true };
+  // The reason is shown to the user and saved, so it's clear why a receipt went to the cloud.
+  const retry = async (retryReason: string, onDeviceResult?: unknown) => {
+    console.info('Retrying in cloud:', retryReason, onDeviceResult ?? '');
+    onRetry(retryReason);
+    return { ...(await extract(cloudModel, file, false)), retriedInCloud: true, retryReason };
   };
   // The SDK throws (instead of falling back) when the on-device model is present but fails.
-  const result = await extract(hybridModel, file, onDevice).catch(retry);
+  const result = await extract(hybridModel, file, onDevice).catch((e) =>
+    retry(`On-device model error: ${e instanceof Error ? e.message : e}`),
+  );
   if (result.source !== 'on_device') return timed(result);
-  const issues = validate(result.receipt);
-  return timed(Object.keys(issues).length ? await retry(issues) : result);
+  const issues = Object.values(validate(result.receipt));
+  return timed(issues.length ? await retry(`On-device result failed checks: ${issues.join('; ')}`, result.receipt) : result);
 }

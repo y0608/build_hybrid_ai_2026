@@ -83,6 +83,7 @@ export interface Extraction {
   receipt: Receipt;
   source: 'on_device' | 'in_cloud';
   retriedInCloud?: boolean;
+  retryReason?: string;
   seconds?: number;
 }
 

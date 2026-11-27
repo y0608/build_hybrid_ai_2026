@@ -12,6 +12,7 @@ export interface SavedReceipt extends Receipt {
   month: string;
   source: Extraction['source'];
   retriedInCloud: boolean;
+  retryReason?: string;
   seconds?: number;
   needsReview: boolean;
 }
@@ -45,6 +46,7 @@ export function saveReceipt(uid: string, clientId: string, receipt: Receipt, e: 
     clientId,
     source: e.source,
     retriedInCloud: !!e.retriedInCloud,
+    retryReason: e.retryReason ?? null,
     seconds: e.seconds ?? null,
     createdAt: serverTimestamp(),
   });
