@@ -6,7 +6,7 @@ export const privateMode = () => localStorage.getItem('privateMode') === '1';
 export async function renderDevice(el: HTMLElement) {
   const status = await deviceStatus();
   if (status === 'unavailable') {
-    el.innerHTML = `<p class="muted">☁️ On-device AI isn't available in this browser, so receipts are read in the cloud.
+    el.innerHTML = `<p class="muted">☁️ On-device AI isn't available on this device, so receipts are read in the cloud.
       Open this page in desktop Chrome to read receipts privately on your device.</p>`;
     return;
   }
