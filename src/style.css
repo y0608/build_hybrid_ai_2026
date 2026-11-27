@@ -51,3 +51,8 @@ progress { width: 100%; }
 #add { margin-top: 0.75rem; align-items: end; }
 .row[hidden] + #add { margin-top: 0; }
 [hidden] { display: none !important; }
+.month { width: auto; margin: 0; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 0.5rem; }
+.stats div { display: flex; flex-direction: column; gap: 0.2rem; }
+.stats b { font-size: 1.1rem; }
+@media (max-width: 30rem) { .stats { grid-template-columns: 1fr 1fr; } }

@@ -1,11 +1,12 @@
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, cloudModel, deviceModel, deviceStatus, hybridModel } from './firebase';
 import { extract, type Extraction } from './extract';
-import { addClient, deleteReceipt, saveReceipt, watchClients, watchReceipts, type Client } from './receipts';
+import { addClient, deleteReceipt, saveReceipt, watchClients, watchReceipts, type Client, type SavedReceipt } from './receipts';
 import { renderClients } from './views/clients';
 import { validate } from './validate';
 import { privateMode, renderDevice } from './views/device';
 import { renderList } from './views/list';
+import { renderSummary } from './views/summary';
 import { esc, renderReview } from './views/review';
 
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -44,12 +45,13 @@ function renderHome(user: User) {
         <input id="file" type="file" accept="image/*" capture="environment" hidden />
       </div>
       <div class="card" id="device"></div>
-      <h2>Receipts</h2>
+      <div class="card" id="summary" hidden></div>
       <div id="list"><p class="muted">Loading…</p></div>
     </div>`;
   const clientsEl = app.querySelector<HTMLElement>('#clients')!;
   const main = app.querySelector<HTMLElement>('#main')!;
   const listEl = app.querySelector<HTMLElement>('#list')!;
+  const summaryEl = app.querySelector<HTMLElement>('#summary')!;
   const file = app.querySelector<HTMLInputElement>('#file')!;
   app.querySelector<HTMLButtonElement>('#scan')!.onclick = () => file.click();
   renderDevice(app.querySelector<HTMLElement>('#device')!);
@@ -59,9 +61,18 @@ function renderHome(user: User) {
     localStorage.setItem('clientId', client.id);
     file.onchange = () => file.files?.[0] && process(user, client, file.files[0]);
     unwatchList();
-    unwatchList = watchReceipts(user.uid, client.id, (list) =>
-      renderList(listEl, list, (id) => deleteReceipt(user.uid, id)),
-    );
+    let all: SavedReceipt[] = [];
+    let month = '';
+    // Summary and list both show one month; defaults to the latest month with receipts.
+    const show = () => {
+      const months = [...new Set(all.map((r) => r.month))].sort().reverse();
+      if (!months.includes(month)) month = months[0];
+      const inMonth = all.filter((r) => r.month === month);
+      summaryEl.hidden = !all.length;
+      if (all.length) renderSummary(summaryEl, months, month, inMonth, (m) => ((month = m), show()));
+      renderList(listEl, inMonth, (id) => deleteReceipt(user.uid, id));
+    };
+    unwatchList = watchReceipts(user.uid, client.id, (list) => ((all = list), show()));
   };
   const unwatchClients = watchClients(user.uid, (list) => {
     const current = list.find((c) => c.id === localStorage.getItem('clientId')) ?? list[0];
