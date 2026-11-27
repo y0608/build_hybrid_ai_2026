@@ -1,0 +1,71 @@
+# Devpost submission text
+
+**Platform:** Web · **Prize category:** Best Web/Chrome App · **Testing:** https://receipt-scanner-app-4f197.web.app, sign in
+with any Google account. On-device reading needs desktop Chrome with the flags in the README; any other browser reads in the cloud.
+
+> TODO before submitting: add the Agent Skills paragraph (see "How we built it") only once the Firebase Agent Skills are
+> actually installed and used. Add the YouTube and GitHub links. Replace *[N s]* with measured times.
+
+## Inspiration
+
+Bookkeepers in Bulgaria spend the start of every month typing in their clients' receipt photos: seller, EIK, date, total, VAT.
+OCR services exist, but they mean uploading clients' financial documents to someone else's cloud. With Gemini Nano in Chrome,
+the reading can happen on the accountant's own computer, with the cloud only as a verified fallback.
+
+## What it does
+
+Receipt Scanner turns batches of Bulgarian fiscal receipt photos into VAT-ready numbers, organised by client and month.
+- Import many photos at once (or scan one with a phone camera). Each is read, checked and saved in the background.
+- In desktop Chrome, Gemini Nano reads the photo on-device; the photo is never uploaded.
+- Every result is checked: EIK checksum, valid date, VAT at most 20 % of net, total above zero, line items adding up.
+  Failing on-device results are re-read in the cloud; receipts that still fail are flagged for review with the failing
+  fields highlighted.
+- Private mode never sends a photo to the cloud: failing fields are highlighted for manual correction instead.
+- A monthly summary per client: receipt count, total, VAT and net.
+- Every receipt shows whether it was read on-device or in the cloud, whether it was retried, and how long it took.
+
+## How we built it
+
+- **Firebase AI Logic hybrid inference** (`firebase/ai`): three models from one config: `PREFER_ON_DEVICE` for the normal path,
+  `ONLY_ON_DEVICE` for Private mode, `ONLY_IN_CLOUD` for verified retries and very long receipts. One JSON Schema drives
+  structured output on both sides (`responseConstraint` on-device, `responseJsonSchema` in the cloud, `gemini-3.5-flash-lite`).
+- **Validation-driven fallback:** the SDK only falls back when the on-device model is unavailable. We added the other half:
+  if Nano throws or its answer fails the domain checks, the app re-reads the photo in the cloud and records `retriedInCloud`.
+- **Firebase Authentication** (Google), **Firestore** with the offline cache and owner-only security rules,
+  **App Check** with reCAPTCHA Enterprise, **Firebase Hosting**. All on the free Spark plan.
+- Vite + TypeScript without a framework; vite-plugin-pwa makes it installable.
+
+## Challenges we ran into
+
+- **Gemini Nano reads Bulgarian text well but receipt photos poorly.** Our first test: the total right, the VAT, date and EIK
+  wrong, item names invented, about 44 s on a CPU. We tried local OCR (Tesseract) to feed Nano text instead; thermal-paper
+  photos were too noisy. So we designed for it: on-device results are verified, not trusted.
+- **Speed.** Writing out every line item in Cyrillic was most of the on-device time. The on-device model now reads only the
+  header fields the VAT return needs; the cloud also reads line items.
+- **Tall receipts.** The vision encoder squeezes a long receipt into an unreadable strip, so on-device images are cut into
+  near-square tiles with contrast boosted for faded thermal print.
+- **Bulgarian isn't an officially supported on-device language.** We declare English, prompt in English and ask for values
+  copied exactly as printed.
+- reCAPTCHA v3 closed to new App Check registrations during the hackathon; we moved to Fraud Defense (reCAPTCHA Enterprise)
+  on its free tier.
+
+## Accomplishments we're proud of
+
+- The fallback is decided by domain knowledge (Bulgarian EIK checksum, VAT ceilings), not just availability.
+- Private mode gives a real guarantee: photos never leave the computer, and the app is honest about what it couldn't verify.
+- A complete product on the free plan: clients, batch import, review queue, monthly summary, installable.
+
+## What we learned
+
+On-device models are good enough to be the first pass when you can check their work. Being explicit about what the
+small model does (the header) and what the cloud does (everything else) mattered more than prompt tuning.
+
+## What's next
+
+VAT purchase ledger export (дневник за покупките) with the 20 % / 9 % split, CSV export, firm workspaces shared by several
+accountants, and clients uploading photos straight into their folder.
+
+## Built during the hackathon
+
+Everything in the repository was built from Nov 23, 2026: the app, the spike page and the fictional receipt generator.
+Open-source libraries used: Firebase JS SDK, Vite, TypeScript, vite-plugin-pwa (Workbox).

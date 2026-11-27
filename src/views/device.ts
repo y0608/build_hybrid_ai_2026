@@ -7,7 +7,7 @@ export async function renderDevice(el: HTMLElement) {
   const status = await deviceStatus();
   if (status === 'unavailable') {
     el.innerHTML = `<p class="muted">☁️ On-device AI isn't available on this device, so receipts are read in the cloud.
-      Open this page in desktop Chrome to read receipts privately on your device.</p>`;
+      Use desktop Chrome to read client photos privately on your own computer.</p>`;
     return;
   }
   if (status === 'available') {
@@ -23,7 +23,7 @@ export async function renderDevice(el: HTMLElement) {
     return;
   }
   el.innerHTML = `
-    <p>🔒 <b>Private mode:</b> read receipts on this device so photos never leave it. One-time download (~4 GB).</p>
+    <p>🔒 <b>Read receipts on this computer:</b> client photos never leave it. One-time model download (~4 GB).</p>
     <p class="muted">Until then, receipts are processed in the cloud.</p>
     <button id="enable">${status === 'downloading' ? 'Show download progress' : 'Enable'}</button>
     <progress hidden max="1" value="0"></progress>`;

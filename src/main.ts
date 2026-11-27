@@ -34,9 +34,15 @@ onAuthStateChanged(auth, (user) => {
 function renderSignIn() {
   app.innerHTML = `
     <div class="card">
-      <h2>Scan Bulgarian receipts in seconds</h2>
-      <p>Photograph a fiscal receipt and get the store, EIK, date, total, VAT and line items as data you can review,
-         keep and hand to your accountant. On desktop Chrome the photo is read on your device and never uploaded.</p>
+      <h2>Turn your clients' receipt photos into VAT-ready numbers</h2>
+      <p>For accountants and bookkeepers who get piles of Bulgarian fiscal receipts by email and chat.
+         Import a batch of photos and get the store, EIK, date, total and VAT for each one, sorted by client and month.</p>
+      <ul class="points">
+        <li>🔒 <b>Private by default on desktop Chrome:</b> photos are read by Gemini Nano on your laptop and are never uploaded.</li>
+        <li>✅ <b>Checked, not trusted:</b> EIK checksum, date and VAT checks flag the receipts that need a human look.
+            On-device results that fail are re-read in the cloud, unless you keep Private mode on.</li>
+        <li>📊 <b>Monthly summary per client:</b> total, VAT and net for the VAT return.</li>
+      </ul>
       <button class="big" id="signin">Sign in with Google</button>
     </div>`;
   app.querySelector<HTMLButtonElement>('#signin')!.onclick = () => signInWithPopup(auth, new GoogleAuthProvider());
