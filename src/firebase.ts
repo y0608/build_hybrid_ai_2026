@@ -1,5 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { getAuth } from 'firebase/auth';
+import { initializeFirestore, persistentLocalCache } from 'firebase/firestore';
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode, type InferenceMode as Mode } from 'firebase/ai';
 import { RECEIPT_SCHEMA } from './extract';
 
@@ -18,6 +20,10 @@ initializeAppCheck(app, {
   provider: new ReCaptchaV3Provider(env.VITE_RECAPTCHA_SITE_KEY),
   isTokenAutoRefreshEnabled: true,
 });
+
+export const auth = getAuth(app);
+// Local cache: the receipt list works offline and saves sync when back online.
+export const db = initializeFirestore(app, { localCache: persistentLocalCache() });
 
 const ai = getAI(app, { backend: new GoogleAIBackend() });
 

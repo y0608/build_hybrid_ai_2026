@@ -4,38 +4,118 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Fictional receipt maker</title>
+    <meta name="description" content="Generate fictional thermal receipts and fake phone photos of them for testing OCR and receipt scanners." />
     <style>
-      body { font-family: system-ui, sans-serif; margin: 1.5rem; display: flex; gap: 2rem; flex-wrap: wrap; }
-      .controls { max-width: 22rem; }
-      .controls > * { margin-bottom: 0.75rem; }
-      button { margin-right: 0.25rem; }
-      canvas { box-shadow: 0 2px 12px #0003; max-width: 100%; }
-      pre { background: #f4f4f4; padding: 0.75rem; font-size: 0.8rem; white-space: pre-wrap; }
+      :root {
+        color-scheme: light dark;
+        --bg: #f3f2ef; --panel: #fff; --text: #1d1d1f; --muted: #6e6e73; --line: #e2e1dd;
+        --accent: #2f6fdf; --accent-text: #fff; --stage: #dcdad5; --code: #f6f5f2;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #141416; --panel: #1d1d20; --text: #ececef; --muted: #9a9aa2; --line: #2e2e33;
+          --accent: #5b8ff0; --stage: #0d0d0f; --code: #17171a;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--bg); color: var(--text);
+        display: grid; grid-template-columns: 360px 1fr; min-height: 100vh;
+      }
+      aside {
+        background: var(--panel); border-right: 1px solid var(--line);
+        padding: 1.25rem; overflow-y: auto; max-height: 100vh; position: sticky; top: 0;
+      }
+      h1 { font-size: 1.15rem; margin: 0 0 0.25rem; }
+      .lead { color: var(--muted); margin: 0 0 1rem; }
+      section { border-top: 1px solid var(--line); padding: 0.9rem 0; }
+      h2 { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.7rem; }
+      .row { display: grid; grid-template-columns: 6.5rem 1fr 3.4rem; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem; }
+      .row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.85rem; }
+      .row select { grid-column: span 2; }
+      input[type="range"] { width: 100%; accent-color: var(--accent); }
+      input:disabled { opacity: 0.35; }
+      select {
+        font: inherit; padding: 0.3rem 0.4rem; border-radius: 6px;
+        border: 1px solid var(--line); background: var(--bg); color: var(--text);
+      }
+      .buttons { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+      button {
+        font: inherit; padding: 0.4rem 0.75rem; border-radius: 6px; cursor: pointer;
+        border: 1px solid var(--line); background: var(--bg); color: var(--text);
+      }
+      button:hover { border-color: var(--muted); }
+      button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+      .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; margin-bottom: 0.7rem; }
+      .seg button { padding: 0.4rem 0.2rem; white-space: nowrap; }
+      details summary { cursor: pointer; color: var(--muted); }
+      .truth-head { display: flex; justify-content: space-between; align-items: center; margin: 0.5rem 0; }
+      pre {
+        background: var(--code); border: 1px solid var(--line); border-radius: 6px;
+        padding: 0.6rem; font-size: 0.75rem; max-height: 22rem; overflow: auto; margin: 0;
+      }
+      main { display: flex; flex-direction: column; align-items: center; padding: 1.5rem; gap: 0.75rem; background: var(--stage); }
+      #preview { max-width: 100%; height: auto; box-shadow: 0 4px 24px #0004; }
+      #stats { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+      @media (max-width: 800px) {
+        body { grid-template-columns: 1fr; }
+        aside { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--line); }
+      }
     </style>
   </head>
   <body>
-    <div class="controls">
+    <aside>
       <h1>Fictional receipt maker</h1>
-      <p>Made-up shops only: safe for testing, the repo and the demo video.</p>
-      <div>
-        <button data-preset="bg-short">BG short</button>
-        <button data-preset="bg-long">BG long</button>
-        <button data-preset="en-short">EN short</button>
-      </div>
-      <div>
-        <label><input type="radio" name="pay" value="cash" checked /> cash</label>
-        <label><input type="radio" name="pay" value="card" /> card</label>
-        <label><input type="checkbox" id="photo" /> photo look (random surface, tilt, lighting, noise)</label>
-      </div>
-      <div>
-        <button id="again">🎲 Randomize</button>
-        <button id="bg">🎲 Background</button>
-        <button id="download">⬇ Download JPG</button>
-      </div>
-      <p><b>Ground truth</b> (compare with what the app extracts):</p>
-      <pre id="truth"></pre>
-    </div>
-    <canvas id="c"></canvas>
+      <p class="lead">Made-up shops only. Generates thermal receipts and fakes a phone photo of them, with the ground truth to compare against your OCR.</p>
+
+      <section>
+        <h2>Receipt</h2>
+        <div class="row"><label for="lang">Language</label>
+          <select id="lang"><option value="bg">Bulgarian</option><option value="en">English</option></select></div>
+        <div class="row"><label for="pay">Payment</label>
+          <select id="pay"><option value="cash">Cash</option><option value="card">Card</option></select></div>
+        <div class="row"><label for="items">Items</label><input id="items" type="range" min="1" max="24" value="3" /><output id="items-v"></output></div>
+        <div class="row"><label for="fade">Ink fade</label><input id="fade" type="range" min="0" max="100" value="0" /><output id="fade-v"></output></div>
+        <div class="buttons"><button id="again">🎲 New receipt</button></div>
+      </section>
+
+      <section>
+        <h2>Photo</h2>
+        <div class="seg">
+          <button data-preset="scan">Clean scan</button>
+          <button data-preset="good">Good photo</button>
+          <button data-preset="bad">Bad photo</button>
+        </div>
+        <div class="row"><label for="surface">Surface</label>
+          <select id="surface"><option value="none">None (scan)</option><option value="random">Random</option></select></div>
+        <div class="row"><label for="tilt">Tilt</label><input id="tilt" type="range" min="-15" max="15" step="0.5" value="0" /><output id="tilt-v"></output></div>
+        <div class="row"><label for="skew">Skew</label><input id="skew" type="range" min="-0.25" max="0.25" step="0.01" value="0" /><output id="skew-v"></output></div>
+        <div class="row"><label for="light">Lighting</label><input id="light" type="range" min="0" max="100" value="0" /><output id="light-v"></output></div>
+        <div class="row"><label for="blur">Blur</label><input id="blur" type="range" min="0" max="6" step="0.1" value="0" /><output id="blur-v"></output></div>
+        <div class="row"><label for="motion">Shake</label><input id="motion" type="range" min="0" max="20" step="0.5" value="0" /><output id="motion-v"></output></div>
+        <div class="row"><label for="noise">Noise</label><input id="noise" type="range" min="0" max="80" value="0" /><output id="noise-v"></output></div>
+        <div class="row"><label for="res">Resolution</label><input id="res" type="range" min="10" max="100" step="5" value="100" /><output id="res-v"></output></div>
+        <div class="row"><label for="quality">JPEG quality</label><input id="quality" type="range" min="5" max="100" value="92" /><output id="quality-v"></output></div>
+        <div class="buttons"><button id="scene">🎲 New scene</button></div>
+      </section>
+
+      <section>
+        <div class="buttons"><button id="download" class="primary">⬇ Download JPG</button></div>
+      </section>
+
+      <section>
+        <details open>
+          <summary>Ground truth</summary>
+          <div class="truth-head"><span class="lead" style="margin: 0">What a perfect extraction returns</span><button id="copy">Copy</button></div>
+          <pre id="truth"></pre>
+        </details>
+      </section>
+    </aside>
+    <main>
+      <img id="preview" alt="Generated receipt" />
+      <div id="stats"></div>
+    </main>
     <script type="module" src="./receipt-maker.ts"></script>
   </body>
 </html>

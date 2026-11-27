@@ -1,6 +1,6 @@
 import type { Extraction, Item, Receipt } from '../extract';
 
-const esc = (v: string | number) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+export const esc = (v: string | number) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 export const badge = (e: Pick<Extraction, 'source' | 'retriedInCloud'>) =>
   `<span class="badge ${e.source}">${e.source === 'on_device' ? '🔒 Processed on-device' : '☁️ Processed in cloud'}${
@@ -14,7 +14,13 @@ const itemRow = (it: Item) => `
     <td><input class="num" name="price" type="number" step="0.01" value="${it.price}" /></td>
   </tr>`;
 
-export function renderReview(app: HTMLElement, imageUrl: string, e: Extraction, onDone: () => void) {
+export function renderReview(
+  app: HTMLElement,
+  imageUrl: string,
+  e: Extraction,
+  onSave: (r: Receipt) => void,
+  onCancel: () => void,
+) {
   const r = e.receipt;
   app.innerHTML = `
     <div class="card">
@@ -49,11 +55,11 @@ export function renderReview(app: HTMLElement, imageUrl: string, e: Extraction, 
   const tbody = form.querySelector('tbody')!;
   form.querySelector<HTMLButtonElement>('#add')!.onclick = () =>
     tbody.insertAdjacentHTML('beforeend', itemRow({ name: '', qty: 1, price: 0 }));
-  form.querySelector<HTMLButtonElement>('#cancel')!.onclick = onDone;
+  form.querySelector<HTMLButtonElement>('#cancel')!.onclick = onCancel;
   form.onsubmit = (ev) => {
     ev.preventDefault();
-    console.log('M1: not saved yet', readForm(form));
-    onDone();
+    form.querySelector<HTMLButtonElement>('[type=submit]')!.disabled = true;
+    onSave(readForm(form));
   };
 }
 

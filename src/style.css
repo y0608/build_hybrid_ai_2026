@@ -5,7 +5,7 @@
   --accent: #1a73e8;
 }
 body { margin: 0; }
-header { background: #fff; border-bottom: 1px solid #e3e5e8; padding: 0.75rem 1rem; }
+header { background: #fff; border-bottom: 1px solid #e3e5e8; padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 header h1 { margin: 0; font-size: 1.15rem; }
 main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
 
@@ -36,3 +36,7 @@ input, select {
 .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 1rem; font-size: 0.8rem; font-weight: 600; }
 .badge.on_device { background: #e6f4ea; color: #137333; }
 .badge.in_cloud { background: #e8f0fe; color: #1967d2; }
+button.small { padding: 0.3rem 0.7rem; font-size: 0.85rem; }
+h2 { font-size: 1.05rem; }
+.receipt .row + .row { margin-top: 0.6rem; }
+.amount { text-align: right; font-weight: 600; font-size: 1.1rem; }
