@@ -84,6 +84,22 @@ What we learned from testing Gemini Nano on real Bulgarian receipts, and what th
       and either a GPU with more than 4 GB of video memory or 16 GB RAM). `chrome://on-device-internals` shows its status.
    3. When the card says **On-device AI ready**, scan a receipt. Turn on **Private mode** to keep every photo on the computer.
 
+## How we test the reader
+
+`tools/lab.mjs` generates a fixed set of 90 fictional receipt photos with known answers (Bulgarian and English; short,
+medium and long; good, fair and very bad photos; cash and card), runs the app's own extraction code on them and scores every
+field. Cloud results (`gemini-3.5-flash-lite`):
+
+| Photo quality | EIK | Date | Total | VAT | All line items | Passed checks but a key field wrong |
+|---|---|---|---|---|---|---|
+| Good | 100 % | 100 % | 100 % | 100 % | 100 % | 0 |
+| Fair | 100 % | 100 % | 100 % | 100 % | 100 % | 0 |
+| Very bad | 47 % | 77 % | 87 % | 93 % | 57 % | 1 of 30 |
+
+On very bad photos the checks do their job: most misreads (an EIK digit, a price) fail a check and are flagged for review
+instead of being saved as correct. Run it with `node tools/lab.mjs generate`, then `node tools/lab.mjs run cloud`; on-device
+runs happen in your own Chrome via `node tools/lab.mjs serve` (headless Chrome can't run Gemini Nano).
+
 Test receipts: `tools/receipt-maker.html` (run `npm run dev` and open `/tools/receipt-maker.html`) generates fictional
 Bulgarian receipts with a valid EIK on photo-like backgrounds. Please don't upload real receipts with personal data.
 

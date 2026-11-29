@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Reader lab</title>
+    <style>
+      body { font: 14px system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
+      input, select, button { font: inherit; padding: 0.3rem 0.5rem; }
+      pre { background: #f4f4f4; padding: 1rem; white-space: pre-wrap; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>Reader lab</h1>
+    <p>Reads the generated test receipts (<code>samples/generated</code>) with the app's own extraction code and saves the
+      results to <code>samples/eval/</code>. Score them with <code>node tools/lab.mjs report samples/eval/FILE</code>.</p>
+    <p>On-device model: <b id="avail">checking…</b></p>
+    <p>
+      <select id="mode"><option value="device">On-device</option><option value="cloud">Cloud</option></select>
+      <input id="filter" placeholder="Filter by id, e.g. ^bg-short|good" size="30" />
+      <button id="run">Run</button>
+      <span id="progress"></span>
+    </p>
+    <pre id="log"></pre>
+    <script type="module" src="./lab.ts"></script>
+  </body>
+</html>

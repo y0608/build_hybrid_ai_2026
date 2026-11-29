@@ -34,7 +34,8 @@ export const RECEIPT_SCHEMA = {
 };
 
 const FIELDS = `- storeName: merchant name at the top.
-- eik: the 9- or 13-digit number after "ЕИК" or "БУЛСТАТ"; empty string if absent.
+- eik: the 9- or 13-digit number after "ЕИК" or "БУЛСТАТ", digits only. Empty string if neither label is printed
+  (don't use other numbers such as foreign VAT numbers).
 - date: YYYY-MM-DD.
 - cashPaid: the cash the customer handed over, the amount after "В БРОЙ"; 0 if not paid in cash.
 - change: the change given back, the amount after "РЕСТО"; 0 if not shown.
@@ -45,7 +46,7 @@ const FIELDS = `- storeName: merchant name at the top.
 
 const prompt = (parts = 1) => `Extract data from this Bulgarian fiscal receipt${
   parts > 1 ? `, photographed in ${parts} parts from top to bottom (neighbouring parts overlap slightly: list each line once)` : ''
-}. Copy text exactly as printed (Cyrillic).
+}. Copy text exactly as printed (Cyrillic), letter by letter.
 ${FIELDS}
 - items: one entry per product. A product is printed on 2 or 3 lines:
     1. the product name;

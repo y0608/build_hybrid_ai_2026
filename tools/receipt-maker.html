@@ -47,7 +47,7 @@
       }
       button:hover { border-color: var(--muted); }
       button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
-      .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; margin-bottom: 0.7rem; }
+      .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3rem; margin-bottom: 0.7rem; }
       .seg button { padding: 0.4rem 0.2rem; white-space: nowrap; }
       details summary { cursor: pointer; color: var(--muted); }
       .truth-head { display: flex; justify-content: space-between; align-items: center; margin: 0.5rem 0; }
@@ -84,8 +84,9 @@
         <h2>Photo</h2>
         <div class="seg">
           <button data-preset="scan">Clean scan</button>
-          <button data-preset="good">Good photo</button>
-          <button data-preset="bad">Bad photo</button>
+          <button data-preset="good">Good</button>
+          <button data-preset="fair">Fair</button>
+          <button data-preset="bad">Bad</button>
         </div>
         <div class="row"><label for="surface">Surface</label>
           <select id="surface"><option value="none">None (scan)</option><option value="random">Random</option></select></div>
