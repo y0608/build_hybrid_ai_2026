@@ -4,16 +4,29 @@ import { validate } from '../validate';
 export const esc = (v: string | number) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 export const badge = (e: Pick<Extraction, 'source' | 'retriedInCloud' | 'seconds'>) =>
-  `<span class="badge ${e.source}">${e.source === 'on_device' ? '🔒 Processed on-device' : '☁️ Processed in cloud'}${
-    e.retriedInCloud ? ' · retried' : ''
-  }${e.seconds != null ? ` · ${e.seconds} s` : ''}</span>`;
+  `<span class="badge ${e.source}">${e.source === 'on_device' ? '🔒 On-device' : e.retriedInCloud ? '☁️ Cloud re-read' : '☁️ Cloud'}${
+    e.seconds != null ? ` · ${e.seconds} s` : ''
+  }</span>`;
+
+/** Where the receipt was read and why, plus any automatic correction: the hybrid decision, spelled out. */
+export const provenance = (e: Extraction) => `
+  <ul class="provenance ${e.source}">
+    <li>${
+      e.source === 'on_device'
+        ? `🔒 <b>Read on this computer</b> by Gemini Nano${e.seconds != null ? ` in ${e.seconds} s` : ''}. No cloud AI saw the photo.`
+        : e.retriedInCloud
+          ? `☁️ <b>Re-read in the cloud</b>${e.seconds != null ? ` (${e.seconds} s in all)` : ''}. ${esc(e.retryReason ?? 'The on-device result failed a check')}.`
+          : `☁️ <b>Read in the cloud</b>${e.seconds != null ? ` in ${e.seconds} s` : ''}: no on-device model in this browser, or a receipt too long for it.`
+    }</li>
+    ${e.correction ? `<li>✎ ${esc(e.correction)}.</li>` : ''}
+  </ul>`;
 
 const itemRow = (it: Item) => `
   <tr>
-    <td><input name="name" value="${esc(it.name)}" /></td>
-    <td><input class="num" name="qty" type="number" step="any" value="${it.qty}" /></td>
-    <td><input class="num" name="unitPrice" type="number" step="0.01" value="${it.unitPrice ?? Math.round((it.price / it.qty) * 100) / 100}" /></td>
-    <td><input class="num" name="price" type="number" step="0.01" value="${it.price}" /></td>
+    <td><input name="name" aria-label="Item name" value="${esc(it.name)}" /></td>
+    <td><input class="num" name="qty" aria-label="Quantity" type="number" step="any" value="${it.qty}" /></td>
+    <td><input class="num" name="unitPrice" aria-label="Unit price" type="number" step="0.01" value="${it.unitPrice ?? Math.round((it.price / it.qty) * 100) / 100}" /></td>
+    <td><input class="num" name="price" aria-label="Line total" type="number" step="0.01" value="${it.price}" /></td>
   </tr>`;
 
 export function renderReview(
@@ -28,8 +41,7 @@ export function renderReview(
   app.innerHTML = `
     <div class="card">
       <div class="row"><h2>Review</h2>${badge(e)}</div>
-      ${e.retryReason ? `<p class="muted">↻ ${esc(e.retryReason)}. Re-read in the cloud.</p>` : ''}
-      ${e.correction ? `<p class="muted">✎ ${esc(e.correction)}.</p>` : ''}
+      ${provenance(e)}
       ${imageUrl
         ? `<img class="preview" src="${imageUrl}" alt="Receipt" title="Click to zoom" />`
         : `<p class="muted no-photo">Read in Private mode: the photo is kept only in the browser that scanned it.</p>`}
@@ -51,7 +63,7 @@ export function renderReview(
           <thead><tr class="muted"><td>Item</td><td>Qty</td><td>Unit</td><td>Total</td></tr></thead>
           <tbody>${r.items.map(itemRow).join('')}</tbody>
         </table>
-        <p><button type="button" class="secondary" id="add">+ Add item</button></p>
+        <p><button type="button" class="secondary small" id="add-item">+ Add item</button></p>
         <div class="row">
           <button type="button" class="secondary" id="cancel">${cancelLabel}</button>
           <button type="submit">Save</button>
@@ -63,7 +75,7 @@ export function renderReview(
   if (img) img.onclick = () => img.classList.toggle('zoom');
   const form = app.querySelector<HTMLFormElement>('#review')!;
   const tbody = form.querySelector('tbody')!;
-  form.querySelector<HTMLButtonElement>('#add')!.onclick = () =>
+  form.querySelector<HTMLButtonElement>('#add-item')!.onclick = () =>
     tbody.insertAdjacentHTML('beforeend', itemRow({ name: '', qty: 1, unitPrice: 0, price: 0 }));
   form.querySelector<HTMLButtonElement>('#cancel')!.onclick = onCancel;
 

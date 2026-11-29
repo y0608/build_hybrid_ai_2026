@@ -17,7 +17,7 @@ export function renderClients(
       <button class="secondary small" id="new">+ New client</button>
     </div>
     <form class="row" id="add" ${current ? 'hidden' : ''}>
-      <label class="client">${current ? 'New client' : 'Add your first client to start scanning their receipts'}
+      <label class="client">${current ? 'New client' : '<b>Welcome.</b> Add your first client, the company whose receipts you file, to start scanning.'}
         <input id="name" placeholder="e.g. ПРИМЕР ЕООД" required />
       </label>
       <button>Add</button>

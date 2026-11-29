@@ -78,8 +78,10 @@ What we learned from testing Gemini Nano on real Bulgarian receipts, and what th
 ## Try it (for judges)
 
 1. Open https://receipt-scanner-app-4f197.web.app and sign in with any Google account.
-2. Add a client (any name), then **Scan receipt** or **Import photos**. Any browser works; without Gemini Nano the receipts
-   are read in the cloud (☁️).
+2. Add a client (any name), then **Scan receipt** or **Import photos**. No Bulgarian receipt at hand? Click **Try a
+   fictional sample receipt**: the app draws a made-up receipt photo in your browser and reads it like any other. Any
+   browser works; without Gemini Nano the receipts are read in the cloud (☁️). The review screen and the monthly summary
+   show where each receipt was read and why.
 3. To see on-device reading (🔒), use **desktop Google Chrome** (Windows, macOS or Linux):
    1. Open `chrome://flags`, enable `#optimization-guide-on-device-model` (choose *Enabled BypassPerfRequirement*),
       `#prompt-api-for-gemini-nano` and `#prompt-api-for-gemini-nano-multimodal-input`, then restart Chrome.
