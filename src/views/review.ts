@@ -28,6 +28,9 @@ export function renderReview(
     <div class="card">
       <div class="row"><h2>Review</h2>${badge(e)}</div>
       ${e.retryReason ? `<p class="muted">↻ ${esc(e.retryReason)}. Re-read in the cloud.</p>` : ''}
+      ${e.totalCorrectedFrom != null
+        ? `<p class="muted">✎ Total corrected from €${e.totalCorrectedFrom.toFixed(2)}: the line items and the VAT both point to €${e.receipt.total.toFixed(2)}.</p>`
+        : ''}
       ${imageUrl
         ? `<img class="preview" src="${imageUrl}" alt="Receipt" title="Click to zoom" />`
         : `<p class="muted no-photo">Read in Private mode: the photo is kept only in the browser that scanned it.</p>`}

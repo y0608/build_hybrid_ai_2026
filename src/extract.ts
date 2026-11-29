@@ -84,6 +84,7 @@ export interface Extraction {
   source: 'on_device' | 'in_cloud';
   retriedInCloud?: boolean;
   retryReason?: string;
+  totalCorrectedFrom?: number;
   seconds?: number;
 }
 

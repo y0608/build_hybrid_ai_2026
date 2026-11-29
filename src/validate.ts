@@ -27,3 +27,15 @@ export function validate(r: Receipt): Partial<Record<keyof Receipt, string>> {
     issues.items = `Items add up to €${sum.toFixed(2)}, not the total`;
   return issues;
 }
+
+/**
+ * Small models often misread the total while getting the line items right. When the items sum disagrees with the total,
+ * VAT breaks the tie: at the 20% rate VAT = gross / 6. If VAT matches the items sum (and not the printed total), the total
+ * was misread, so use the sum. Otherwise (a missed item, mixed 9%/20% rates) return undefined and let the caller escalate.
+ */
+export function correctTotal(r: Receipt): Receipt | undefined {
+  const sum = Math.round(r.items.reduce((a, it) => a + it.price, 0) * 100) / 100;
+  const matches = (gross: number) => Math.abs(r.vat - gross / 6) <= 0.02;
+  if (!r.items.length || !validate(r).items || !matches(sum) || matches(r.total)) return undefined;
+  return { ...r, total: sum };
+}
