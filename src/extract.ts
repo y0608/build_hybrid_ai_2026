@@ -1,5 +1,5 @@
 import type { GenerativeModel } from 'firebase/ai';
-import { voteTotal } from './validate';
+import { repairItems, totalSupport, voteTotal } from './validate';
 
 export const RECEIPT_SCHEMA = {
   type: 'object',
@@ -148,6 +148,8 @@ function finish(json: string, inferenceSource?: 'on_device' | 'in_cloud'): Extra
     correction = `Total corrected from €${receipt.total.toFixed(2)} to €${vote.total.toFixed(2)}: ${vote.reason} agree`;
     receipt.total = vote.total;
   }
+  const items = repairItems(receipt, totalSupport(receipt, cashPaid, change) >= 2);
+  if (items) correction = [correction, `Items corrected: ${items}`].filter(Boolean).join('. ');
   return {
     receipt: { ...receipt, date: normalizeDate(receipt.date) },
     source: inferenceSource ?? 'in_cloud',
