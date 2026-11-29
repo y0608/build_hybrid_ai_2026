@@ -12,6 +12,8 @@ export const RECEIPT_SCHEMA = {
     cashPaid: { type: 'number' },
     change: { type: 'number' },
     total: { type: 'number' },
+    // The printed rate, read before the VAT amount, so a misread VAT can be recomputed from a confirmed total.
+    vatRate: { type: 'number' },
     vat: { type: 'number' },
     paymentMethod: { type: 'string', enum: ['cash', 'card', 'unknown'] },
     items: {
@@ -30,7 +32,7 @@ export const RECEIPT_SCHEMA = {
       },
     },
   },
-  required: ['storeName', 'eik', 'date', 'cashPaid', 'change', 'total', 'vat', 'paymentMethod', 'items'],
+  required: ['storeName', 'eik', 'date', 'cashPaid', 'change', 'total', 'vatRate', 'vat', 'paymentMethod', 'items'],
   additionalProperties: false,
 };
 
@@ -42,25 +44,15 @@ const FIELDS = `- storeName: the merchant name: the first line at the top only, 
 - cashPaid: the cash the customer handed over, the amount after "В БРОЙ"; 0 if not paid in cash.
 - change: the change given back, the amount after "РЕСТО"; 0 if not shown.
 - total: amount after "ОБЩА СУМА" / "СУМА" / "ВСИЧКО". It is what the purchase cost, never the cash handed over ("В БРОЙ") or the change ("РЕСТО").
+- vatRate: the VAT percentage printed on the ДДС line, e.g. "ДДС Б = 20.00%" → 20; 0 if not shown.
 - vat: total ДДС amount (sum all ДДС groups); 0 if not shown.
 - All amounts are EUR. If a receipt shows both EUR and BGN, use the EUR amounts.
 - paymentMethod: "cash" for "В БРОЙ", "card" for "КАРТА"/"ДЕБИТНА"/"КРЕДИТНА", else "unknown".`;
 
-// Experiment (lab mode `rate`): also read the VAT rate, read before the VAT amount, so a misread VAT can be recomputed
-// from a confirmed total.
-export const RATE_SCHEMA = {
-  ...RECEIPT_SCHEMA,
-  properties: Object.fromEntries(
-    Object.entries(RECEIPT_SCHEMA.properties).flatMap(([k, v]) => (k === 'vat' ? [['vatRate', { type: 'number' }], [k, v]] : [[k, v]])),
-  ),
-  required: [...RECEIPT_SCHEMA.required, 'vatRate'],
-};
-const RATE_FIELD = `- vatRate: the VAT percentage printed on the ДДС line, e.g. "ДДС Б = 20.00%" → 20; 0 if not shown.\n`;
-
-const prompt = (parts = 1, rate = false) => `Extract data from this Bulgarian fiscal receipt${
+const prompt = (parts = 1) => `Extract data from this Bulgarian fiscal receipt${
   parts > 1 ? `, photographed in ${parts} parts from top to bottom (neighbouring parts overlap slightly: list each line once)` : ''
 }. Copy text exactly as printed (Cyrillic), letter by letter.
-${rate ? FIELDS.replace('- vat:', `${RATE_FIELD}- vat:`) : FIELDS}
+${FIELDS}
 - items: one entry per product. A product is printed on 2 or 3 lines:
     1. the product name;
     2. only when more than one unit was bought: a quantity line "<qty> x <unit price>", e.g. "3.000 x 1.29" (3 pieces at 1.29),
@@ -135,16 +127,9 @@ const imageParts = (images: string[]) =>
   images.map((data) => ({ type: 'inlineData' as const, inlineData: { data, mimeType: 'image/jpeg' } }));
 
 /** `onDevice`: the request will run on-device, so send tiles instead of one photo. */
-/** `rate`: the model was built with RATE_SCHEMA (lab experiment), so also ask for the VAT rate. */
-export async function extract(
-  model: GenerativeModel,
-  file: Blob,
-  onDevice: boolean,
-  tileAspect?: number,
-  rate = false,
-): Promise<Extraction> {
+export async function extract(model: GenerativeModel, file: Blob, onDevice: boolean, tileAspect?: number): Promise<Extraction> {
   const images = onDevice ? await toDeviceTiles(file, tileAspect) : [await toJpegBase64(file)];
-  const result = await model.generateContent([prompt(images.length, rate), ...imageParts(images)]);
+  const result = await model.generateContent([prompt(images.length), ...imageParts(images)]);
   return finish(result.response.text(), result.response.inferenceSource);
 }
 

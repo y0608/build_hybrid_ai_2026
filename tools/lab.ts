@@ -1,7 +1,7 @@
 // Reader test lab, driven by tools/lab.mjs through a headless browser (or by hand from the DevTools console).
 // makeCase: draws a fictional receipt photo with its ground truth. runCase: reads a photo with the app's own extract code.
 import { extract } from '../src/extract';
-import { cloudModel, cloudRateModel, deviceModel, deviceRateModel } from '../src/firebase';
+import { cloudModel, deviceModel } from '../src/firebase';
 import { validate } from '../src/validate';
 import { drawPaper, mulberry32, photograph, PHOTO_PRESETS, receipt, type Lang, type Payment, type Settings } from './receipt-core';
 
@@ -24,15 +24,13 @@ async function makeCase(spec: CaseSpec) {
 }
 
 // device: strips half as tall as wide (the app's default); device1: one image; thin: strips a third as tall as wide;
-// rate / cloudrate: also read the VAT rate, so a misread VAT can be recomputed from a confirmed total.
-type Mode = 'cloud' | 'device' | 'device1' | 'thin' | 'rate' | 'cloudrate';
+type Mode = 'cloud' | 'device' | 'device1' | 'thin';
 async function runCase(mode: Mode, jpeg: string) {
   const blob = await (await fetch(`data:image/jpeg;base64,${jpeg}`)).blob();
   const started = performance.now();
-  const model = { cloud: cloudModel, cloudrate: cloudRateModel, rate: deviceRateModel }[mode as string] ?? deviceModel;
-  const rate = mode === 'rate' || mode === 'cloudrate';
+  const model = mode === 'cloud' ? cloudModel : deviceModel;
   try {
-    const e = await extract(model, blob, mode !== 'cloud' && mode !== 'cloudrate' && mode !== 'device1', mode === 'thin' ? 1 / 3 : undefined, rate);
+    const e = await extract(model, blob, mode !== 'cloud' && mode !== 'device1', mode === 'thin' ? 1 / 3 : undefined);
     const final = e.receipt;
     return {
       ms: Math.round(performance.now() - started),

@@ -53,7 +53,8 @@ What we learned from testing Gemini Nano on real Bulgarian receipts, and what th
   So on-device results are never trusted blindly: the checks decide whether to escalate to the cloud.
 - **Nano often takes the cash handed over ("В БРОЙ") as the total.** A receipt states its total several ways: the printed
   total, the sum of the line items, cash paid − change ("РЕСТО"), and VAT × 6 (at 20 %, VAT is a sixth of the gross).
-  The value most of them agree on wins, and every correction is shown in the review form.
+  The value most of them agree on wins, and every correction is shown in the review form. The printed VAT rate is read
+  too, so an impossible VAT (often the total or the change read into the VAT field) is recomputed from a confirmed total.
 - **Dropped quantities.** "3.000 x 2.15 → 6.45" is sometimes read as 1 × 2.15 = 6.45; the quantity is recovered from
   line total ÷ unit price.
 - **Nano reads a receipt column by column**: all the item names, then all the amounts, so amounts drift onto the wrong
@@ -104,11 +105,17 @@ field. Cloud results (`gemini-3.5-flash-lite`):
 On very bad photos the checks do their job: most misreads (an EIK digit, a price) fail a check and are flagged for review
 instead of being saved as correct.
 
-On-device (Gemini Nano, 28 short and medium Bulgarian receipts, good and fair photos), after six measured rounds of
-prompt, image and check changes: 12–18 s per receipt, EIK 100 %, date 96 %, total 82 %, VAT 75 %, line items 50 %;
-46 % of receipts pass every check and stay on-device, and only 1 in 13 of those has a wrong key field.
-Nano reads the header well but often shifts item prices by a line on longer receipts; those receipts fail the item checks
-and are re-read in the cloud. Short receipts typically stay on-device. Run it with `node tools/lab.mjs generate`, then `node tools/lab.mjs run cloud`; on-device
+On-device (Gemini Nano, 28 short and medium Bulgarian receipts, good and fair photos), after eight measured rounds of
+prompt, image and check changes:
+
+| | EIK | Date | Total | VAT | All line items | Pass every check | Wrong but passed | Time |
+|---|---|---|---|---|---|---|---|---|
+| First version | 43 % | 100 % | 89 % | 82 % | 39 % | 10 of 28 | 8 of 10 | ~13 s |
+| Now | 100 % | 96 % | 96 % | 85 % | 48 % | 13 of 27 | 2 of 13 | ~15 s |
+
+Nano reads the header well; on longer receipts it still loses track of which price belongs to which item. Those receipts
+fail the item checks and are re-read in the cloud, so short receipts typically stay on-device and longer ones are verified
+in the cloud. Run it with `node tools/lab.mjs generate`, then `node tools/lab.mjs run cloud`; on-device
 runs happen in your own Chrome via `node tools/lab.mjs serve` (headless Chrome can't run Gemini Nano).
 
 Test receipts: `tools/receipt-maker.html` (run `npm run dev` and open `/tools/receipt-maker.html`) generates fictional

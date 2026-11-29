@@ -45,6 +45,8 @@ Receipt Scanner turns batches of Bulgarian fiscal receipt photos into VAT-ready 
 - **The cash handed over is not the total.** In testing, Nano often took "В БРОЙ" (the €10 note the customer handed over)
   as the total. A receipt states its total four ways (printed total, sum of the items, cash paid − change, VAT × 6 at 20 %),
   so the app takes a vote: replayed on our test set, it fixed 8 of 10 wrong totals and broke none.
+- **Results.** Over eight measured rounds, on-device totals went to 96 %, VAT to 85 % and EIK from 43 % to 100 %, while
+  results that wrongly pass every check fell from 8 of 10 to 2 of 13.
 - **Measure, don't guess.** We built a test lab: 90 generated fictional receipts with known answers (two languages, three
   lengths, three photo qualities), scored field by field for the cloud and on-device. Every prompt change was measured
   against it; some "improvements" made things worse and were reverted.
