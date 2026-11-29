@@ -56,8 +56,10 @@ What we learned from testing Gemini Nano on real Bulgarian receipts, and what th
   The value most of them agree on wins, and every correction is shown in the review form.
 - **Dropped quantities.** "3.000 x 2.15 → 6.45" is sometimes read as 1 × 2.15 = 6.45; the quantity is recovered from
   line total ÷ unit price.
-- **Tall receipts are cut into near-square tiles** before they go to the on-device model, with grayscale and contrast
-  boosted for faded thermal paper, so the vision encoder doesn't squeeze the text into an unreadable strip.
+- **Nano reads a receipt column by column**: all the item names, then all the amounts, so amounts drift onto the wrong
+  lines. The photo is cut into strips of a few printed lines each (grayscale, contrast boosted for faded thermal paper)
+  before it goes to the on-device model. Measured against square tiles: totals 74 → 82 %, line items 44 → 50 %, and medium
+  receipts read in 18 s instead of 38 s. (Splitting reading into transcribe-then-structure was tried and was worse.)
 - **Bulgarian is not an officially supported on-device language.** The prompt is in English and declares `en`; the values
   are copied as printed in Cyrillic.
 
@@ -100,8 +102,9 @@ field. Cloud results (`gemini-3.5-flash-lite`):
 On very bad photos the checks do their job: most misreads (an EIK digit, a price) fail a check and are flagged for review
 instead of being saved as correct.
 
-On-device (Gemini Nano, CPU, 28 short and medium Bulgarian receipts, good and fair photos), after four measured rounds of
-prompt and check changes: about 12 s per receipt, EIK 93 %, date 96 %, total 86 % (with the total vote), line items 46 %.
+On-device (Gemini Nano, 28 short and medium Bulgarian receipts, good and fair photos), after six measured rounds of
+prompt, image and check changes: 12–18 s per receipt, EIK 100 %, date 96 %, total 82 %, VAT 75 %, line items 50 %;
+46 % of receipts pass every check and stay on-device, and only 1 in 13 of those has a wrong key field.
 Nano reads the header well but often shifts item prices by a line on longer receipts; those receipts fail the item checks
 and are re-read in the cloud. Short receipts typically stay on-device. Run it with `node tools/lab.mjs generate`, then `node tools/lab.mjs run cloud`; on-device
 runs happen in your own Chrome via `node tools/lab.mjs serve` (headless Chrome can't run Gemini Nano).

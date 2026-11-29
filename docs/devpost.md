@@ -48,8 +48,9 @@ Receipt Scanner turns batches of Bulgarian fiscal receipt photos into VAT-ready 
 - **Measure, don't guess.** We built a test lab: 90 generated fictional receipts with known answers (two languages, three
   lengths, three photo qualities), scored field by field for the cloud and on-device. Every prompt change was measured
   against it; some "improvements" made things worse and were reverted.
-- **Tall receipts.** The vision encoder squeezes a long receipt into an unreadable strip, so on-device images are cut into
-  near-square tiles with contrast boosted for faded thermal print.
+- **Nano reads column by column.** Transcripts showed it reads all item names, then all amounts, so prices drift onto the
+  wrong items. Cutting the photo into strips of a few printed lines fixed part of it: totals 74 → 82 %, line items
+  44 → 50 %, and medium receipts twice as fast. A transcribe-then-structure pipeline was tried and was worse.
 - **Bulgarian isn't an officially supported on-device language.** We declare English, prompt in English and ask for values
   copied exactly as printed.
 - reCAPTCHA v3 closed to new App Check registrations during the hackathon; we moved to Fraud Defense (reCAPTCHA Enterprise)

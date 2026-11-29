@@ -24,13 +24,13 @@ async function makeCase(spec: CaseSpec) {
 }
 
 // device: tiles (as the app does on-device); device1: one image, to measure what tiling does;
-// strips: tiles half as tall as wide, a few printed lines each.
-type Mode = 'cloud' | 'device' | 'device1' | 'strips';
+// device: strips half as tall as wide (the app's default); device1: one image; thin: strips a third as tall as wide.
+type Mode = 'cloud' | 'device' | 'device1' | 'thin';
 async function runCase(mode: Mode, jpeg: string) {
   const blob = await (await fetch(`data:image/jpeg;base64,${jpeg}`)).blob();
   const started = performance.now();
   try {
-    const e = await extract(mode === 'cloud' ? cloudModel : deviceModel, blob, mode === 'device' || mode === 'strips', mode === 'strips' ? 0.5 : 1);
+    const e = await extract(mode === 'cloud' ? cloudModel : deviceModel, blob, mode === 'device' || mode === 'thin', mode === 'thin' ? 1 / 3 : undefined);
     const final = e.receipt;
     return {
       ms: Math.round(performance.now() - started),

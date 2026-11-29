@@ -79,10 +79,11 @@ export async function toJpegBase64(file: Blob, maxSide = 1500, quality = 0.85): 
   return jpeg(bitmap, 0, bitmap.height, maxSide, 'none', quality);
 }
 
-// The on-device vision encoder squeezes each image into a small square, which makes a tall receipt unreadable.
-// Cut it into tiles (slight overlap so no line is split) and boost contrast for faded thermal print.
-// `aspect`: tile height ÷ width; below 1 gives strips of a few lines each (max 8 tiles).
-export async function toDeviceTiles(file: Blob, aspect = 1): Promise<string[]> {
+// Gemini Nano reads a receipt column by column (all names, then all amounts), so amounts drift off their lines, and its
+// vision encoder squeezes tall images. Cut the photo into strips half as tall as wide (a few printed lines each, slight
+// overlap so no line is split) and boost contrast for faded thermal print. Measured against near-square tiles on the test
+// set: totals 74 → 82 %, line items 44 → 50 %, medium receipts 38 → 18 s.
+export async function toDeviceTiles(file: Blob, aspect = 0.5): Promise<string[]> {
   const bitmap = await createImageBitmap(file);
   const n = Math.min(4 / aspect, Math.max(1, Math.ceil(bitmap.height / (bitmap.width * aspect) - 0.2)));
   const overlap = n > 1 ? bitmap.width * 0.1 : 0;
@@ -123,7 +124,7 @@ const imageParts = (images: string[]) =>
   images.map((data) => ({ type: 'inlineData' as const, inlineData: { data, mimeType: 'image/jpeg' } }));
 
 /** `onDevice`: the request will run on-device, so send tiles instead of one photo. */
-export async function extract(model: GenerativeModel, file: Blob, onDevice: boolean, tileAspect = 1): Promise<Extraction> {
+export async function extract(model: GenerativeModel, file: Blob, onDevice: boolean, tileAspect?: number): Promise<Extraction> {
   const images = onDevice ? await toDeviceTiles(file, tileAspect) : [await toJpegBase64(file)];
   const result = await model.generateContent([prompt(images.length), ...imageParts(images)]);
   return finish(result.response.text(), result.response.inferenceSource);
