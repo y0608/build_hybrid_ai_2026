@@ -13,9 +13,7 @@ export function validEik(eik: string) {
 export function validate(r: Receipt): Partial<Record<keyof Receipt, string>> {
   const issues: Partial<Record<keyof Receipt, string>> = {};
   if (!r.storeName) issues.storeName = 'Missing store name';
-  // Fiscal receipts must print the seller's EIK; on-device results have no item sum to cross-check, so this matters.
-  if (!r.eik) issues.eik = 'Missing EIK (every fiscal receipt shows one)';
-  else if (!validEik(r.eik)) issues.eik = 'EIK checksum does not match';
+  if (r.eik && !validEik(r.eik)) issues.eik = 'EIK checksum does not match';
   const d = new Date(r.date);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date) || isNaN(+d) || d.getFullYear() < 2000 || +d > Date.now())
     issues.date = 'Not a valid date';
