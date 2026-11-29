@@ -23,7 +23,8 @@ async function makeCase(spec: CaseSpec) {
   return { jpeg: await toBase64(blob), truth, width: canvas.width, height: canvas.height };
 }
 
-async function runCase(mode: 'cloud' | 'device', jpeg: string) {
+// device: tiles (as the app does on-device); device1: one image, to measure what tiling does.
+async function runCase(mode: 'cloud' | 'device' | 'device1', jpeg: string) {
   const blob = await (await fetch(`data:image/jpeg;base64,${jpeg}`)).blob();
   const started = performance.now();
   try {
@@ -54,7 +55,7 @@ const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const log = (line: string) => ($('#log').textContent = line + '\n' + $('#log').textContent);
 $('#avail').textContent = await availability();
 $<HTMLButtonElement>('#run').onclick = async () => {
-  const mode = $<HTMLSelectElement>('#mode').value as 'cloud' | 'device';
+  const mode = $<HTMLSelectElement>('#mode').value as 'cloud' | 'device' | 'device1';
   const filter = new RegExp($<HTMLInputElement>('#filter').value || '.');
   const all = await (await fetch('/samples/generated/cases.json')).json();
   const list = all.filter((c: { id: string }) => filter.test(c.id));

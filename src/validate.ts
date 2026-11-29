@@ -14,6 +14,8 @@ export function validate(r: Receipt): Partial<Record<keyof Receipt, string>> {
   const issues: Partial<Record<keyof Receipt, string>> = {};
   if (!r.storeName) issues.storeName = 'Missing store name';
   if (r.eik && !validEik(r.eik)) issues.eik = 'EIK checksum does not match';
+  // Bulgarian fiscal receipts always print the seller's EIK (foreign receipts don't have one).
+  else if (!r.eik && /[А-Яа-я]/.test(r.storeName + r.items.map((it) => it.name).join(''))) issues.eik = 'Missing EIK (Bulgarian receipts always show one)';
   const d = new Date(r.date);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date) || isNaN(+d) || d.getFullYear() < 2000 || +d > Date.now())
     issues.date = 'Not a valid date';

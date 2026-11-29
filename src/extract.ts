@@ -33,14 +33,16 @@ export const RECEIPT_SCHEMA = {
   additionalProperties: false,
 };
 
-const FIELDS = `- storeName: merchant name at the top.
-- eik: the 9- or 13-digit number after "ЕИК" or "БУЛСТАТ", digits only. Empty string if neither label is printed
-  (don't use other numbers such as foreign VAT numbers).
+const FIELDS = `- storeName: the merchant name: the first line at the top only, without the address or EIK lines.
+- eik: the 9- or 13-digit number after "ЕИК" or "БУЛСТАТ", digits only. Bulgarian receipts always print it near the top;
+  the same digits also follow "BG" in "ЗДДС №: BG…". Empty string only on foreign receipts that have neither label
+  (never use a foreign VAT number such as "GB…").
 - date: YYYY-MM-DD.
 - cashPaid: the cash the customer handed over, the amount after "В БРОЙ"; 0 if not paid in cash.
 - change: the change given back, the amount after "РЕСТО"; 0 if not shown.
 - total: amount after "ОБЩА СУМА" / "СУМА" / "ВСИЧКО". It is what the purchase cost, never the cash handed over ("В БРОЙ") or the change ("РЕСТО").
-- vat: total ДДС amount (sum all ДДС groups); 0 if not shown.
+- vat: the amount on the line starting "ДДС", e.g. "ДДС Б = 20.00%   1.94" → 1.94 (sum them if there are several).
+  It is a small part of the total, never the total itself; 0 if not shown.
 - All amounts are EUR. If a receipt shows both EUR and BGN, use the EUR amounts.
 - paymentMethod: "cash" for "В БРОЙ", "card" for "КАРТА"/"ДЕБИТНА"/"КРЕДИТНА", else "unknown".`;
 
@@ -128,6 +130,13 @@ export async function extract(model: GenerativeModel, file: Blob, onDevice: bool
     const total = Math.round((cashPaid - change) * 100) / 100;
     correction = `Total corrected from €${receipt.total.toFixed(2)}, the cash handed over: €${cashPaid.toFixed(2)} paid − €${change.toFixed(2)} change = €${total.toFixed(2)}`;
     receipt.total = total;
+  }
+  if (cashPaid > 0) receipt.paymentMethod = 'cash';
+  // A dropped quantity line: "3.000 x 2.15 → 6.45" read as 1 × 2.15 = 6.45. The line total ÷ unit price gives the quantity.
+  for (const it of receipt.items) {
+    const n = it.unitPrice ? it.price / it.unitPrice : 0;
+    if (Math.abs(it.qty * (it.unitPrice ?? 0) - it.price) > 0.011 && n >= 1.99 && n <= 50 && Math.abs(n - Math.round(n)) < 0.01)
+      it.qty = Math.round(n);
   }
   return {
     receipt: { ...receipt, date: normalizeDate(receipt.date) },
