@@ -41,6 +41,10 @@ Receipt Scanner turns batches of Bulgarian fiscal receipt photos into VAT-ready 
 - **Gemini Nano reads Bulgarian text well but receipt photos poorly.** Our first test: the total right, the VAT, date and EIK
   wrong, item names invented, about 44 s on a CPU. We tried local OCR (Tesseract) to feed Nano text instead; thermal-paper
   photos were too noisy. So we designed for it: on-device results are verified, not trusted.
+- **The cash handed over is not the total.** In testing, Nano read every line item right but took "В БРОЙ" (the €10 note the
+  customer handed over) as the total. We now ask for the cash paid and the change before the total (models fill fields in
+  schema order) and correct total = paid − change. When the items still disagree with the total, the VAT breaks the tie:
+  at 20 %, VAT is exactly gross ÷ 6.
 - **Tall receipts.** The vision encoder squeezes a long receipt into an unreadable strip, so on-device images are cut into
   near-square tiles with contrast boosted for faded thermal print.
 - **Bulgarian isn't an officially supported on-device language.** We declare English, prompt in English and ask for values

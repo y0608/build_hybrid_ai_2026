@@ -6,6 +6,10 @@ export const RECEIPT_SCHEMA = {
     storeName: { type: 'string' },
     eik: { type: 'string' },
     date: { type: 'string' },
+    // Read before total on purpose (models fill fields in schema order): small models often take the cash handed over
+    // ("В БРОЙ") as the total. Used only to correct the total; not saved.
+    cashPaid: { type: 'number' },
+    change: { type: 'number' },
     total: { type: 'number' },
     vat: { type: 'number' },
     paymentMethod: { type: 'string', enum: ['cash', 'card', 'unknown'] },
@@ -19,14 +23,16 @@ export const RECEIPT_SCHEMA = {
       },
     },
   },
-  required: ['storeName', 'eik', 'date', 'total', 'vat', 'paymentMethod', 'items'],
+  required: ['storeName', 'eik', 'date', 'cashPaid', 'change', 'total', 'vat', 'paymentMethod', 'items'],
   additionalProperties: false,
 };
 
 const FIELDS = `- storeName: merchant name at the top.
 - eik: the 9- or 13-digit number after "ЕИК" or "БУЛСТАТ"; empty string if absent.
 - date: YYYY-MM-DD.
-- total: amount after "ОБЩА СУМА" / "СУМА" / "ВСИЧКО". Never the amount paid ("В БРОЙ", "КАРТА") or the change ("РЕСТО").
+- cashPaid: the cash the customer handed over, the amount after "В БРОЙ"; 0 if not paid in cash.
+- change: the change given back, the amount after "РЕСТО"; 0 if not shown.
+- total: amount after "ОБЩА СУМА" / "СУМА" / "ВСИЧКО". It is what the purchase cost, never the cash handed over ("В БРОЙ") or the change ("РЕСТО").
 - vat: total ДДС amount (sum all ДДС groups); 0 if not shown.
 - All amounts are EUR. If a receipt shows both EUR and BGN, use the EUR amounts.
 - paymentMethod: "cash" for "В БРОЙ", "card" for "КАРТА"/"ДЕБИТНА"/"КРЕДИТНА", else "unknown".`;
@@ -84,7 +90,7 @@ export interface Extraction {
   source: 'on_device' | 'in_cloud';
   retriedInCloud?: boolean;
   retryReason?: string;
-  totalCorrectedFrom?: number;
+  correction?: string;
   seconds?: number;
 }
 
@@ -101,9 +107,17 @@ export async function extract(model: GenerativeModel, file: Blob, onDevice: bool
     prompt(images.length),
     ...images.map((data) => ({ type: 'inlineData' as const, inlineData: { data, mimeType: 'image/jpeg' } })),
   ]);
-  const receipt: Receipt = JSON.parse(result.response.text());
+  const { cashPaid, change, ...receipt }: Receipt & { cashPaid: number; change: number } = JSON.parse(result.response.text());
+  // Paid in cash with change, and the "total" equals the cash handed over: the real total is paid − change.
+  let correction: string | undefined;
+  if (change > 0 && cashPaid > change && Math.abs(receipt.total - cashPaid) < 0.005) {
+    const total = Math.round((cashPaid - change) * 100) / 100;
+    correction = `Total corrected from €${receipt.total.toFixed(2)}, the cash handed over: €${cashPaid.toFixed(2)} paid − €${change.toFixed(2)} change = €${total.toFixed(2)}`;
+    receipt.total = total;
+  }
   return {
     receipt: { ...receipt, date: normalizeDate(receipt.date) },
     source: result.response.inferenceSource ?? 'in_cloud',
+    correction,
   };
 }

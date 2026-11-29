@@ -158,7 +158,7 @@ async function openReceipt(user: User, r: SavedReceipt) {
   renderReview(
     app,
     await getPhoto(user.uid, r.id),
-    { receipt: r, source: r.source, retriedInCloud: r.retriedInCloud, retryReason: r.retryReason, totalCorrectedFrom: r.totalCorrectedFrom, seconds: r.seconds },
+    { receipt: r, source: r.source, retriedInCloud: r.retriedInCloud, retryReason: r.retryReason, correction: r.correction, seconds: r.seconds },
     (receipt) => {
       updateReceipt(user.uid, r.id, receipt);
       renderHome(user);
@@ -228,7 +228,8 @@ async function chooseAndExtract(
     const receipt = correctTotal(e.receipt);
     if (!receipt) return e;
     console.info(`Total corrected from ${e.receipt.total} to ${receipt.total}: items and VAT agree`);
-    return { ...e, receipt, totalCorrectedFrom: e.receipt.total };
+    const correction = `Total corrected from €${e.receipt.total.toFixed(2)}: the line items and the VAT both point to €${receipt.total.toFixed(2)}`;
+    return { ...e, receipt, correction };
   };
   // Private mode: the photo never leaves the device; failed checks are highlighted in the review form instead.
   if (priv) return timed(corrected(await extract(deviceModel, file, true)));
