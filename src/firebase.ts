@@ -3,7 +3,7 @@ import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-ch
 import { getAuth } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache } from 'firebase/firestore';
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode, type InferenceMode as Mode } from 'firebase/ai';
-import { RECEIPT_SCHEMA } from './extract';
+import { RATE_SCHEMA, RECEIPT_SCHEMA } from './extract';
 
 const env = import.meta.env;
 
@@ -34,19 +34,22 @@ export type DeviceStatus = 'available' | 'downloadable' | 'downloading' | 'unava
 export const deviceStatus = (): Promise<DeviceStatus> =>
   'LanguageModel' in self ? (self as any).LanguageModel.availability(createOptions) : Promise.resolve('unavailable');
 
-const model = (mode: Mode) =>
+const model = (mode: Mode, schema: { [key: string]: unknown } = RECEIPT_SCHEMA) =>
   getGenerativeModel(ai, {
     mode,
     onDeviceParams: {
       createOptions,
-      promptOptions: { responseConstraint: RECEIPT_SCHEMA },
+      promptOptions: { responseConstraint: schema },
     },
     inCloudParams: {
       model: 'gemini-3.5-flash-lite',
-      generationConfig: { responseMimeType: 'application/json', responseJsonSchema: RECEIPT_SCHEMA },
+      generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema },
     },
   });
 
 export const hybridModel = model(InferenceMode.PREFER_ON_DEVICE);
 export const deviceModel = model(InferenceMode.ONLY_ON_DEVICE);
 export const cloudModel = model(InferenceMode.ONLY_IN_CLOUD);
+// Lab experiment: the same models also reading the VAT rate (RATE_SCHEMA).
+export const deviceRateModel = model(InferenceMode.ONLY_ON_DEVICE, RATE_SCHEMA);
+export const cloudRateModel = model(InferenceMode.ONLY_IN_CLOUD, RATE_SCHEMA);

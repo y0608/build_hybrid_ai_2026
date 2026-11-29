@@ -1,5 +1,5 @@
 import type { GenerativeModel } from 'firebase/ai';
-import { repairItems, totalSupport, voteTotal } from './validate';
+import { repairItems, repairVat, totalSupport, voteTotal } from './validate';
 
 export const RECEIPT_SCHEMA = {
   type: 'object',
@@ -46,10 +46,21 @@ const FIELDS = `- storeName: the merchant name: the first line at the top only, 
 - All amounts are EUR. If a receipt shows both EUR and BGN, use the EUR amounts.
 - paymentMethod: "cash" for "В БРОЙ", "card" for "КАРТА"/"ДЕБИТНА"/"КРЕДИТНА", else "unknown".`;
 
-const prompt = (parts = 1) => `Extract data from this Bulgarian fiscal receipt${
+// Experiment (lab mode `rate`): also read the VAT rate, read before the VAT amount, so a misread VAT can be recomputed
+// from a confirmed total.
+export const RATE_SCHEMA = {
+  ...RECEIPT_SCHEMA,
+  properties: Object.fromEntries(
+    Object.entries(RECEIPT_SCHEMA.properties).flatMap(([k, v]) => (k === 'vat' ? [['vatRate', { type: 'number' }], [k, v]] : [[k, v]])),
+  ),
+  required: [...RECEIPT_SCHEMA.required, 'vatRate'],
+};
+const RATE_FIELD = `- vatRate: the VAT percentage printed on the ДДС line, e.g. "ДДС Б = 20.00%" → 20; 0 if not shown.\n`;
+
+const prompt = (parts = 1, rate = false) => `Extract data from this Bulgarian fiscal receipt${
   parts > 1 ? `, photographed in ${parts} parts from top to bottom (neighbouring parts overlap slightly: list each line once)` : ''
 }. Copy text exactly as printed (Cyrillic), letter by letter.
-${FIELDS}
+${rate ? FIELDS.replace('- vat:', `${RATE_FIELD}- vat:`) : FIELDS}
 - items: one entry per product. A product is printed on 2 or 3 lines:
     1. the product name;
     2. only when more than one unit was bought: a quantity line "<qty> x <unit price>", e.g. "3.000 x 1.29" (3 pieces at 1.29),
@@ -124,17 +135,26 @@ const imageParts = (images: string[]) =>
   images.map((data) => ({ type: 'inlineData' as const, inlineData: { data, mimeType: 'image/jpeg' } }));
 
 /** `onDevice`: the request will run on-device, so send tiles instead of one photo. */
-export async function extract(model: GenerativeModel, file: Blob, onDevice: boolean, tileAspect?: number): Promise<Extraction> {
+/** `rate`: the model was built with RATE_SCHEMA (lab experiment), so also ask for the VAT rate. */
+export async function extract(
+  model: GenerativeModel,
+  file: Blob,
+  onDevice: boolean,
+  tileAspect?: number,
+  rate = false,
+): Promise<Extraction> {
   const images = onDevice ? await toDeviceTiles(file, tileAspect) : [await toJpegBase64(file)];
-  const result = await model.generateContent([prompt(images.length), ...imageParts(images)]);
+  const result = await model.generateContent([prompt(images.length, rate), ...imageParts(images)]);
   return finish(result.response.text(), result.response.inferenceSource);
 }
 
 // Post-processing: repairs for known misreads, then the total vote.
 function finish(json: string, inferenceSource?: 'on_device' | 'in_cloud'): Extraction {
-  const { cashPaid, change, ...receipt }: Receipt & { cashPaid: number; change: number } = JSON.parse(json);
+  const { cashPaid, change, vatRate, ...receipt }: Receipt & { cashPaid: number; change: number; vatRate?: number } =
+    JSON.parse(json);
   let correction: string | undefined;
-  if (cashPaid > 0) receipt.paymentMethod = 'cash';
+  // The address line is sometimes run into the name: cut at the city or street ("ГР. СОФИЯ", "УЛ. …", "БУЛ. …").
+  receipt.storeName = receipt.storeName.split(/[\s,]+(?:ГР|УЛ|БУЛ|ЕИК)[.:]/i)[0].trim();
   // Sometimes read from "ЗДДС №: BG…" with the country prefix.
   receipt.eik = receipt.eik.replace(/^BG/i, '').replace(/\s/g, '');
   // A dropped quantity line: "3.000 x 2.15 → 6.45" read as 1 × 2.15 = 6.45. The line total ÷ unit price gives the quantity.
@@ -148,8 +168,14 @@ function finish(json: string, inferenceSource?: 'on_device' | 'in_cloud'): Extra
     correction = `Total corrected from €${receipt.total.toFixed(2)} to €${vote.total.toFixed(2)}: ${vote.reason} agree`;
     receipt.total = vote.total;
   }
-  const items = repairItems(receipt, totalSupport(receipt, cashPaid, change) >= 2);
+  // Cash only when the cash amounts are consistent with the total (a total misread into cashPaid isn't evidence).
+  if (cashPaid > receipt.total + 0.005 || (cashPaid > 0 && Math.abs(cashPaid - change - receipt.total) <= 0.005))
+    receipt.paymentMethod = 'cash';
+  const trusted = totalSupport(receipt, cashPaid, change) >= 2;
+  const items = repairItems(receipt, trusted);
   if (items) correction = [correction, `Items corrected: ${items}`].filter(Boolean).join('. ');
+  const vat = vatRate != null ? repairVat(receipt, vatRate, cashPaid, change, trusted) : undefined;
+  if (vat) correction = [correction, vat].filter(Boolean).join('. ');
   return {
     receipt: { ...receipt, date: normalizeDate(receipt.date) },
     source: inferenceSource ?? 'in_cloud',

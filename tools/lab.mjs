@@ -81,7 +81,9 @@ const eq = (a, b) => Math.abs((a ?? NaN) - b) < 0.005;
 function score(truth, got) {
   const items = got.items ?? [];
   const sameCount = items.length === truth.items.length;
-  const itemsOk = sameCount && truth.items.every((t, i) => eq(items[i].qty, t.qty) && eq(items[i].price, t.price) && eq(items[i].unitPrice, t.unitPrice));
+  // Items compare as a set: the same products read in a different order are still right.
+  const sig = (it) => [it.qty, it.unitPrice, it.price].map((x) => Number(x ?? NaN).toFixed(3)).join('|');
+  const itemsOk = sameCount && items.map(sig).sort().join() === truth.items.map(sig).sort().join();
   return {
     storeName: norm(got.storeName) === norm(truth.storeName),
     eik: norm(got.eik) === norm(truth.eik),

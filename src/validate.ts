@@ -110,3 +110,17 @@ export function repairItems(r: Receipt, totalTrusted: boolean): string | undefin
   }
   return fixed.length ? fixed.join('; ') : undefined;
 }
+
+/**
+ * When the VAT amount is impossible, or is really another amount (the total, the cash or the change), recompute it from a
+ * confirmed total and the printed rate. A plausible VAT is never touched, so mixed-rate receipts keep their printed sum.
+ */
+export function repairVat(r: Receipt, rate: number, cashPaid: number, change: number, totalTrusted: boolean): string | undefined {
+  if (!totalTrusted || ![9, 20].includes(Math.round(rate)) || Math.abs(rate - Math.round(rate)) > 0.01) return undefined;
+  const misplaced = [r.total, cashPaid, change].some((x) => x > 0 && Math.abs(x - r.vat) < 0.005);
+  if (!validate(r).vat && !misplaced) return undefined;
+  const vat = round2((r.total * rate) / (100 + rate));
+  const was = r.vat;
+  r.vat = vat;
+  return `VAT corrected from €${was.toFixed(2)} to €${vat.toFixed(2)}: the printed ${Math.round(rate)} % rate applied to the confirmed total`;
+}
