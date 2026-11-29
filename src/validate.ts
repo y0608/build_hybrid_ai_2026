@@ -20,6 +20,9 @@ export function validate(r: Receipt): Partial<Record<keyof Receipt, string>> {
   if (!(r.total > 0)) issues.total = 'Total must be above 0';
   // VAT is included in the gross price; at the 20% top rate it is at most total / 6.
   if (r.vat < 0 || r.vat > r.total / 6 + 0.01) issues.vat = 'VAT cannot exceed 20% of the net amount';
+  // Each line: qty × unit price = line total (receipts round to the cent). Older receipts have no unitPrice.
+  const bad = r.items.find((it) => it.unitPrice != null && Math.abs(it.qty * it.unitPrice - it.price) > 0.011);
+  if (bad) issues.items = `${bad.name || 'An item'}: ${bad.qty} × €${bad.unitPrice!.toFixed(2)} is not €${bad.price.toFixed(2)}`;
   const sum = r.items.reduce((a, it) => a + it.price, 0);
   if (r.items.length && Math.abs(sum - r.total) > Math.max(0.02, r.total * 0.02))
     issues.items = `Items add up to €${sum.toFixed(2)}, not the total`;

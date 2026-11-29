@@ -12,6 +12,7 @@ const itemRow = (it: Item) => `
   <tr>
     <td><input name="name" value="${esc(it.name)}" /></td>
     <td><input class="num" name="qty" type="number" step="any" value="${it.qty}" /></td>
+    <td><input class="num" name="unitPrice" type="number" step="0.01" value="${it.unitPrice ?? Math.round((it.price / it.qty) * 100) / 100}" /></td>
     <td><input class="num" name="price" type="number" step="0.01" value="${it.price}" /></td>
   </tr>`;
 
@@ -47,7 +48,7 @@ export function renderReview(
           </select>
         </label>
         <table class="items">
-          <thead><tr class="muted"><td>Item</td><td>Qty</td><td>Price</td></tr></thead>
+          <thead><tr class="muted"><td>Item</td><td>Qty</td><td>Unit</td><td>Total</td></tr></thead>
           <tbody>${r.items.map(itemRow).join('')}</tbody>
         </table>
         <p><button type="button" class="secondary" id="add">+ Add item</button></p>
@@ -63,7 +64,7 @@ export function renderReview(
   const form = app.querySelector<HTMLFormElement>('#review')!;
   const tbody = form.querySelector('tbody')!;
   form.querySelector<HTMLButtonElement>('#add')!.onclick = () =>
-    tbody.insertAdjacentHTML('beforeend', itemRow({ name: '', qty: 1, price: 0 }));
+    tbody.insertAdjacentHTML('beforeend', itemRow({ name: '', qty: 1, unitPrice: 0, price: 0 }));
   form.querySelector<HTMLButtonElement>('#cancel')!.onclick = onCancel;
 
   // Highlight fields that fail the checks, live as the user corrects them.
@@ -86,7 +87,7 @@ export function renderReview(
 export function readForm(form: HTMLFormElement): Receipt {
   const f = new FormData(form);
   const s = (k: string) => String(f.get(k) ?? '').trim();
-  const names = f.getAll('name'), qtys = f.getAll('qty'), prices = f.getAll('price');
+  const names = f.getAll('name'), qtys = f.getAll('qty'), units = f.getAll('unitPrice'), prices = f.getAll('price');
   return {
     storeName: s('storeName'),
     eik: s('eik'),
@@ -95,7 +96,7 @@ export function readForm(form: HTMLFormElement): Receipt {
     vat: Number(s('vat')),
     paymentMethod: s('paymentMethod') as Receipt['paymentMethod'],
     items: names
-      .map((n, i) => ({ name: String(n).trim(), qty: Number(qtys[i]), price: Number(prices[i]) }))
+      .map((n, i) => ({ name: String(n).trim(), qty: Number(qtys[i]), unitPrice: Number(units[i]), price: Number(prices[i]) }))
       .filter((it) => it.name),
   };
 }

@@ -17,8 +17,14 @@ export const RECEIPT_SCHEMA = {
       type: 'array',
       items: {
         type: 'object',
-        properties: { name: { type: 'string' }, qty: { type: 'number' }, price: { type: 'number' } },
-        required: ['name', 'qty', 'price'],
+        // qty and unitPrice before price, so the quantity line is read before the line total.
+        properties: {
+          name: { type: 'string' },
+          qty: { type: 'number' },
+          unitPrice: { type: 'number' },
+          price: { type: 'number' },
+        },
+        required: ['name', 'qty', 'unitPrice', 'price'],
         additionalProperties: false,
       },
     },
@@ -41,7 +47,14 @@ const prompt = (parts = 1) => `Extract data from this Bulgarian fiscal receipt${
   parts > 1 ? `, photographed in ${parts} parts from top to bottom (neighbouring parts overlap slightly: list each line once)` : ''
 }. Copy text exactly as printed (Cyrillic).
 ${FIELDS}
-- items: each product line: name, qty (default 1), price = the line's total amount (qty × unit price) printed at the right.
+- items: one entry per product. A product is printed on 2 or 3 lines:
+    1. the product name;
+    2. only when more than one unit was bought: a quantity line "<qty> x <unit price>", e.g. "3.000 x 1.29" (3 pieces at 1.29),
+       or "0.750 x 4.20" for weighed goods (0.75 kg at 4.20/kg);
+    3. the line total at the right, followed by a VAT group letter, e.g. "3.87 Б".
+  For each product: name = the product name; qty = the number before "x" (3.000 → 3, 0.750 → 0.75), or 1 if there is no
+  quantity line; unitPrice = the number after "x", or the line total if qty is 1; price = the line total (qty × unitPrice).
+  Never list a quantity line or a total line as a separate item, and don't skip products.
 Use dot as decimal separator. Output JSON only.`;
 
 export const PROMPT = prompt();
@@ -75,7 +88,7 @@ export async function toDeviceTiles(file: Blob): Promise<string[]> {
   );
 }
 
-export interface Item { name: string; qty: number; price: number }
+export interface Item { name: string; qty: number; unitPrice?: number; price: number }
 export interface Receipt {
   storeName: string;
   eik: string;

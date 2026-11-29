@@ -17,7 +17,8 @@ the reading can happen on the accountant's own computer, with the cloud only as 
 Receipt Scanner turns batches of Bulgarian fiscal receipt photos into VAT-ready numbers, organised by client and month.
 - Import many photos at once (or scan one with a phone camera). Each is read, checked and saved in the background.
 - In desktop Chrome, Gemini Nano reads the photo on-device; no cloud AI sees it unless a check fails.
-- Every result is checked: EIK checksum, valid date, VAT at most 20 % of net, total above zero, line items adding up.
+- Every result is checked: EIK checksum, valid date, VAT at most 20 % of net, total above zero, quantity × unit price per line,
+  line items adding up.
   Failing on-device results are re-read in the cloud; receipts that still fail are flagged for review with the failing
   fields highlighted.
 - Private mode never sends a photo to the cloud: failing fields are highlighted for manual correction instead.

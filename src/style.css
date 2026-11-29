@@ -30,7 +30,8 @@ input, select {
 .items { width: 100%; border-collapse: collapse; }
 .items td { padding: 0.2rem; }
 .items input { margin: 0; }
-.items .num { width: 5rem; }
+.items .num { width: 4.5rem; }
+.items td:first-child { width: 100%; }
 .row { display: flex; gap: 0.5rem; justify-content: space-between; align-items: center; }
 
 .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 1rem; font-size: 0.8rem; font-weight: 600; }

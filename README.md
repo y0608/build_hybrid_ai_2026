@@ -16,7 +16,8 @@ financial documents to a cloud OCR service is something many clients (and GDPR) 
   working while the batch runs.
 - **Read on-device first.** In desktop Chrome, Gemini Nano reads the photo on your laptop; no cloud AI sees it.
 - **Checked, not trusted.** Every result goes through Bulgarian-specific checks: the EIK checksum, a real date,
-  VAT no more than 20 % of the net amount, a total above zero, and line items adding up to the total (when read).
+  VAT no more than 20 % of the net amount, a total above zero, each line's quantity × unit price matching its line total, and
+  the line items adding up to the total.
   On-device results that fail are re-read in the cloud. Receipts that still fail are flagged **⚠️ Needs review**, shown first,
   and the failing fields are highlighted in red in the review form.
 - **Private mode.** Switch it on and photos never leave the computer, even when a check fails (you fix the highlighted fields
