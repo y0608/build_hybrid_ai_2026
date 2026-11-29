@@ -1,4 +1,5 @@
 import type { GenerativeModel } from 'firebase/ai';
+import { voteTotal } from './validate';
 
 export const RECEIPT_SCHEMA = {
   type: 'object',
@@ -41,8 +42,7 @@ const FIELDS = `- storeName: the merchant name: the first line at the top only, 
 - cashPaid: the cash the customer handed over, the amount after "В БРОЙ"; 0 if not paid in cash.
 - change: the change given back, the amount after "РЕСТО"; 0 if not shown.
 - total: amount after "ОБЩА СУМА" / "СУМА" / "ВСИЧКО". It is what the purchase cost, never the cash handed over ("В БРОЙ") or the change ("РЕСТО").
-- vat: the amount on the line starting "ДДС", e.g. "ДДС Б = 20.00%   1.94" → 1.94 (sum them if there are several).
-  It is a small part of the total, never the total itself; 0 if not shown.
+- vat: total ДДС amount (sum all ДДС groups); 0 if not shown.
 - All amounts are EUR. If a receipt shows both EUR and BGN, use the EUR amounts.
 - paymentMethod: "cash" for "В БРОЙ", "card" for "КАРТА"/"ДЕБИТНА"/"КРЕДИТНА", else "unknown".`;
 
@@ -107,6 +107,8 @@ export interface Extraction {
   retriedInCloud?: boolean;
   retryReason?: string;
   correction?: string;
+  /** What the model read for cash paid and change (not saved; for the test lab). */
+  cash?: { paid: number; change: number };
   seconds?: number;
 }
 
@@ -124,13 +126,7 @@ export async function extract(model: GenerativeModel, file: Blob, onDevice: bool
     ...images.map((data) => ({ type: 'inlineData' as const, inlineData: { data, mimeType: 'image/jpeg' } })),
   ]);
   const { cashPaid, change, ...receipt }: Receipt & { cashPaid: number; change: number } = JSON.parse(result.response.text());
-  // Paid in cash with change, and the "total" equals the cash handed over: the real total is paid − change.
   let correction: string | undefined;
-  if (change > 0 && cashPaid > change && Math.abs(receipt.total - cashPaid) < 0.005) {
-    const total = Math.round((cashPaid - change) * 100) / 100;
-    correction = `Total corrected from €${receipt.total.toFixed(2)}, the cash handed over: €${cashPaid.toFixed(2)} paid − €${change.toFixed(2)} change = €${total.toFixed(2)}`;
-    receipt.total = total;
-  }
   if (cashPaid > 0) receipt.paymentMethod = 'cash';
   // A dropped quantity line: "3.000 x 2.15 → 6.45" read as 1 × 2.15 = 6.45. The line total ÷ unit price gives the quantity.
   for (const it of receipt.items) {
@@ -138,9 +134,15 @@ export async function extract(model: GenerativeModel, file: Blob, onDevice: bool
     if (Math.abs(it.qty * (it.unitPrice ?? 0) - it.price) > 0.011 && n >= 1.99 && n <= 50 && Math.abs(n - Math.round(n)) < 0.01)
       it.qty = Math.round(n);
   }
+  const vote = voteTotal(receipt, cashPaid, change);
+  if (vote) {
+    correction = `Total corrected from €${receipt.total.toFixed(2)} to €${vote.total.toFixed(2)}: ${vote.reason} agree`;
+    receipt.total = vote.total;
+  }
   return {
     receipt: { ...receipt, date: normalizeDate(receipt.date) },
     source: result.response.inferenceSource ?? 'in_cloud',
     correction,
+    cash: { paid: cashPaid, change },
   };
 }

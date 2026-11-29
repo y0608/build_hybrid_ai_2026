@@ -34,14 +34,24 @@ export function validate(r: Receipt): Partial<Record<keyof Receipt, string>> {
   return issues;
 }
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 /**
- * Small models often misread the total while getting the line items right. When the items sum disagrees with the total,
- * VAT breaks the tie: at the 20% rate VAT = gross / 6. If VAT matches the items sum (and not the printed total), the total
- * was misread, so use the sum. Otherwise (a missed item, mixed 9%/20% rates) return undefined and let the caller escalate.
+ * Small models often misread the total (most often as the cash handed over) while other numbers on the receipt are right.
+ * The receipt states its total several ways: the printed total, the sum of the line items, cash paid − change, and
+ * VAT × 6 (VAT is 1/6 of the gross at 20%). The value most of them agree on wins; returns a corrected total and the reason,
+ * or undefined when the printed total is as well supported as anything else.
  */
-export function correctTotal(r: Receipt): Receipt | undefined {
-  const sum = Math.round(r.items.reduce((a, it) => a + it.price, 0) * 100) / 100;
-  const matches = (gross: number) => Math.abs(r.vat - gross / 6) <= 0.02;
-  if (!r.items.length || !validate(r).items || !matches(sum) || matches(r.total)) return undefined;
-  return { ...r, total: sum };
+export function voteTotal(r: Receipt, cashPaid: number, change: number): { total: number; reason: string } | undefined {
+  const sources: [string, number | null, number][] = [
+    ['the printed total', r.total, 0.005],
+    ['the line items', r.items.length ? round2(r.items.reduce((a, it) => a + it.price, 0)) : null, 0.02],
+    ['cash paid − change', change > 0 && cashPaid > change ? round2(cashPaid - change) : null, 0.005],
+    ['the VAT (at 20%)', r.vat > 0 ? round2(r.vat * 6) : null, 0.04],
+  ];
+  const agree = (v: number) => sources.filter(([, x, tol]) => x != null && Math.abs(x - v) <= tol);
+  let best = { total: r.total, votes: agree(r.total) };
+  for (const [, x] of sources) if (x != null && agree(x).length > best.votes.length) best = { total: x, votes: agree(x) };
+  if (best.total === r.total || best.votes.length < 2) return undefined;
+  return { total: best.total, reason: best.votes.map(([name]) => name).join(' and ') };
 }

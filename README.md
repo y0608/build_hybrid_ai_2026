@@ -51,10 +51,11 @@ What we learned from testing Gemini Nano on real Bulgarian receipts, and what th
 
 - **Nano reads Bulgarian text well, but receipt photos poorly and slowly** (about 44 s for a long receipt on a CPU).
   So on-device results are never trusted blindly: the checks decide whether to escalate to the cloud.
-- **Nano often takes the cash handed over ("В БРОЙ") as the total.** The schema asks for the cash paid and the change
-  ("РЕСТО") *before* the total, and if the total still equals the cash paid, it is corrected to paid − change. As a second
-  safety net, when the line items disagree with the total, the VAT breaks the tie (at 20 %, VAT = gross ÷ 6). Every
-  correction is shown in the review form.
+- **Nano often takes the cash handed over ("В БРОЙ") as the total.** A receipt states its total several ways: the printed
+  total, the sum of the line items, cash paid − change ("РЕСТО"), and VAT × 6 (at 20 %, VAT is a sixth of the gross).
+  The value most of them agree on wins, and every correction is shown in the review form.
+- **Dropped quantities.** "3.000 x 2.15 → 6.45" is sometimes read as 1 × 2.15 = 6.45; the quantity is recovered from
+  line total ÷ unit price.
 - **Tall receipts are cut into near-square tiles** before they go to the on-device model, with grayscale and contrast
   boosted for faded thermal paper, so the vision encoder doesn't squeeze the text into an unreadable strip.
 - **Bulgarian is not an officially supported on-device language.** The prompt is in English and declares `en`; the values

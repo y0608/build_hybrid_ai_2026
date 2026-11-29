@@ -6,7 +6,7 @@ import {
   addClient, deleteReceipt, saveReceipt, updateReceipt, watchClients, watchReceipts, type Client, type SavedReceipt,
 } from './receipts';
 import { renderClients } from './views/clients';
-import { correctTotal, validate } from './validate';
+import { validate } from './validate';
 import { privateMode, renderDevice } from './views/device';
 import { renderList } from './views/list';
 import { renderSummary } from './views/summary';
@@ -223,16 +223,8 @@ async function chooseAndExtract(
 ): Promise<Extraction> {
   const started = performance.now();
   const timed = (e: Extraction) => ({ ...e, seconds: Math.round((performance.now() - started) / 1000) });
-  // On-device results: fix a misread total when the items and VAT agree on another one.
-  const corrected = (e: Extraction): Extraction => {
-    const receipt = correctTotal(e.receipt);
-    if (!receipt) return e;
-    console.info(`Total corrected from ${e.receipt.total} to ${receipt.total}: items and VAT agree`);
-    const correction = `Total corrected from €${e.receipt.total.toFixed(2)}: the line items and the VAT both point to €${receipt.total.toFixed(2)}`;
-    return { ...e, receipt, correction };
-  };
   // Private mode: the photo never leaves the device; failed checks are highlighted in the review form instead.
-  if (priv) return timed(corrected(await extract(deviceModel, file, true)));
+  if (priv) return timed(await extract(deviceModel, file, true));
   // Long receipts exceed what the on-device model reads reliably.
   if (long) return timed(await extract(cloudModel, file, false));
   // The reason is shown to the user and saved, so it's clear why a receipt went to the cloud.
@@ -242,11 +234,10 @@ async function chooseAndExtract(
     return { ...(await extract(cloudModel, file, false)), retriedInCloud: true, retryReason };
   };
   // The SDK throws (instead of falling back) when the on-device model is present but fails.
-  const raw = await extract(hybridModel, file, onDevice).catch((e) =>
+  const result = await extract(hybridModel, file, onDevice).catch((e) =>
     retry(`On-device model error: ${e instanceof Error ? e.message : e}`),
   );
-  if (raw.source !== 'on_device') return timed(raw);
-  const result = corrected(raw);
+  if (result.source !== 'on_device') return timed(result);
   const issues = Object.values(validate(result.receipt));
   return timed(issues.length ? await retry(`On-device result failed checks: ${issues.join('; ')}`, result.receipt) : result);
 }

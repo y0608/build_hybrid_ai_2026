@@ -2,7 +2,7 @@
 // makeCase: draws a fictional receipt photo with its ground truth. runCase: reads a photo with the app's own extract code.
 import { extract } from '../src/extract';
 import { cloudModel, deviceModel } from '../src/firebase';
-import { correctTotal, validate } from '../src/validate';
+import { validate } from '../src/validate';
 import { drawPaper, mulberry32, photograph, PHOTO_PRESETS, receipt, type Lang, type Payment, type Settings } from './receipt-core';
 
 export interface CaseSpec { lang: Lang; items: number; payment: Payment; quality: 'good' | 'fair' | 'bad'; seed: number }
@@ -29,12 +29,12 @@ async function runCase(mode: 'cloud' | 'device' | 'device1', jpeg: string) {
   const started = performance.now();
   try {
     const e = await extract(mode === 'cloud' ? cloudModel : deviceModel, blob, mode === 'device');
-    const corrected = correctTotal(e.receipt);
-    const final = corrected ?? e.receipt;
+    const final = e.receipt;
     return {
       ms: Math.round(performance.now() - started),
       source: e.source,
-      correction: corrected ? 'items+vat' : e.correction ? 'cash-change' : '',
+      correction: e.correction ?? '',
+      cash: e.cash,
       receipt: final,
       issues: validate(final),
     };
