@@ -12,6 +12,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
 const GEN = 'samples/generated', EVAL = 'samples/eval';
+const PORT = Number(process.env.LAB_PORT ?? 5199);
 const [cmd, ...rest] = process.argv.slice(2);
 const flag = (name) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined);
 const positional = rest.filter((a, i) => !a.startsWith('--') && !rest[i - 1]?.startsWith('--'));
@@ -50,7 +51,7 @@ const saver = {
   },
 };
 const startServer = async () => {
-  const server = await createServer({ server: { port: 5199, strictPort: true }, logLevel: 'error', plugins: [saver] });
+  const server = await createServer({ server: { port: PORT, strictPort: true }, logLevel: 'error', plugins: [saver] });
   await server.listen();
   return server;
 };
@@ -64,7 +65,7 @@ async function withLab(fn, { profile } = {}) {
     : await (await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args })).newContext();
   const page = await context.newPage();
   page.on('console', (m) => m.type() === 'error' && console.error('  [page]', m.text().slice(0, 300)));
-  await page.goto('http://localhost:5199/tools/lab.html');
+  await page.goto(`http://localhost:${PORT}/tools/lab.html`);
   await page.waitForFunction(() => document.title === 'lab ready');
   try {
     return await fn(page);
@@ -165,7 +166,7 @@ if (cmd === 'generate') {
   console.log(`\n${summarize(results)}\n\nSaved ${file}`);
 } else if (cmd === 'serve') {
   await startServer();
-  console.log('Open http://localhost:5199/tools/lab.html in Chrome (with Gemini Nano). Ctrl+C to stop.');
+  console.log(`Open http://localhost:${PORT}/tools/lab.html in Chrome (with Gemini Nano). Ctrl+C to stop.`);
 } else if (cmd === 'report') {
   console.log(summarize(positional.flatMap((f) => JSON.parse(readFileSync(f, 'utf8')))));
 } else {
