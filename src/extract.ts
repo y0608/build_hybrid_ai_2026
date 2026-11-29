@@ -109,6 +109,8 @@ export interface Extraction {
   correction?: string;
   /** What the model read for cash paid and change (not saved; for the test lab). */
   cash?: { paid: number; change: number };
+  /** Two-step reading: the plain-text transcript of the photo (not saved; for the test lab). */
+  transcript?: string;
   seconds?: number;
 }
 
@@ -118,19 +120,42 @@ export function normalizeDate(d: string) {
   return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : d;
 }
 
+const imageParts = (images: string[]) =>
+  images.map((data) => ({ type: 'inlineData' as const, inlineData: { data, mimeType: 'image/jpeg' } }));
+
 /** `onDevice`: the request will run on-device, so send tiles instead of one photo. */
 export async function extract(model: GenerativeModel, file: Blob, onDevice: boolean): Promise<Extraction> {
   const images = onDevice ? await toDeviceTiles(file) : [await toJpegBase64(file)];
-  const result = await model.generateContent([
-    prompt(images.length),
-    ...images.map((data) => ({ type: 'inlineData' as const, inlineData: { data, mimeType: 'image/jpeg' } })),
-  ]);
-  const { cashPaid, change, ...receipt }: Receipt & { cashPaid: number; change: number } = JSON.parse(result.response.text());
+  const result = await model.generateContent([prompt(images.length), ...imageParts(images)]);
+  return finish(result.response.text(), result.response.inferenceSource);
+}
+
+const transcribePrompt = (parts: number) => `Transcribe this Bulgarian fiscal receipt${
+  parts > 1 ? `, photographed in ${parts} parts from top to bottom (neighbouring parts overlap slightly: write each line once)` : ''
+}. Write every printed line on its own line, top to bottom, exactly as printed (Cyrillic, letter by letter, every digit).
+Keep a line's left text and its right-aligned amount on the same line. Output only the receipt text.`;
+
+/**
+ * Two steps: transcribe the photo to plain text, then structure the text. Reading and lining up names, quantities and
+ * prices at once is where a small model slips; reading text alone, and structuring text alone, it does well.
+ */
+export async function extractTwoStep(textModel: GenerativeModel, model: GenerativeModel, file: Blob): Promise<Extraction> {
+  const images = await toDeviceTiles(file);
+  const read = await textModel.generateContent([transcribePrompt(images.length), ...imageParts(images)]);
+  const transcript = read.response.text();
+  const result = await model.generateContent(
+    prompt().replace('this Bulgarian fiscal receipt', 'the Bulgarian fiscal receipt text below') + `\n\nReceipt text:\n${transcript}`,
+  );
+  return { ...finish(result.response.text(), result.response.inferenceSource), transcript };
+}
+
+// Post-processing shared by both: repairs for known misreads, then the total vote.
+function finish(json: string, inferenceSource?: 'on_device' | 'in_cloud'): Extraction {
+  const { cashPaid, change, ...receipt }: Receipt & { cashPaid: number; change: number } = JSON.parse(json);
   let correction: string | undefined;
   if (cashPaid > 0) receipt.paymentMethod = 'cash';
   // Sometimes read from "ЗДДС №: BG…" with the country prefix.
   receipt.eik = receipt.eik.replace(/^BG/i, '').replace(/\s/g, '');
-  receipt.eik = receipt.eik.replace(/^BG/i, '').replace(/\s/g, ''); // sometimes read from "ЗДДС №: BG…"
   // A dropped quantity line: "3.000 x 2.15 → 6.45" read as 1 × 2.15 = 6.45. The line total ÷ unit price gives the quantity.
   for (const it of receipt.items) {
     const n = it.unitPrice ? it.price / it.unitPrice : 0;
@@ -144,7 +169,7 @@ export async function extract(model: GenerativeModel, file: Blob, onDevice: bool
   }
   return {
     receipt: { ...receipt, date: normalizeDate(receipt.date) },
-    source: result.response.inferenceSource ?? 'in_cloud',
+    source: inferenceSource ?? 'in_cloud',
     correction,
     cash: { paid: cashPaid, change },
   };
