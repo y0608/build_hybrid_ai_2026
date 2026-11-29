@@ -15,7 +15,8 @@ export function validate(r: Receipt): Partial<Record<keyof Receipt, string>> {
   if (!r.storeName) issues.storeName = 'Missing store name';
   if (r.eik && !validEik(r.eik)) issues.eik = 'EIK checksum does not match';
   // Bulgarian fiscal receipts always print the seller's EIK (foreign receipts don't have one).
-  else if (!r.eik && /[А-Яа-я]/.test(r.storeName + r.items.map((it) => it.name).join(''))) issues.eik = 'Missing EIK (Bulgarian receipts always show one)';
+  const bulgarian = /[А-Яа-я]/.test(r.storeName + r.items.map((it) => it.name).join(''));
+  if (!r.eik && bulgarian) issues.eik = 'Missing EIK (Bulgarian receipts always show one)';
   const d = new Date(r.date);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date) || isNaN(+d) || d.getFullYear() < 2000 || +d > Date.now())
     issues.date = 'Not a valid date';
@@ -24,6 +25,9 @@ export function validate(r: Receipt): Partial<Record<keyof Receipt, string>> {
   if (!(r.total > 0)) issues.total = 'Total must be above 0';
   // VAT is included in the gross price; at the 20% top rate it is at most total / 6.
   if (r.vat < 0 || r.vat > r.total / 6 + 0.01) issues.vat = 'VAT cannot exceed 20% of the net amount';
+  // Bulgarian rates are 20% and 9%, so VAT is at least 9/109 of the gross. Shops not registered for VAT print none.
+  else if (bulgarian && r.vat === 0) issues.vat = 'No VAT read: check whether the shop charges VAT';
+  else if (bulgarian && r.vat < (r.total * 9) / 109 - 0.02) issues.vat = 'VAT is too small for Bulgarian rates (9% or 20%)';
   // Each line: qty × unit price = line total (receipts round to the cent). Older receipts have no unitPrice.
   const bad = r.items.find((it) => it.unitPrice != null && Math.abs(it.qty * it.unitPrice - it.price) > 0.011);
   if (bad) issues.items = `${bad.name || 'An item'}: ${bad.qty} × €${bad.unitPrice!.toFixed(2)} is not €${bad.price.toFixed(2)}`;
@@ -47,6 +51,12 @@ export function voteTotal(r: Receipt, cashPaid: number, change: number): { total
     ['the printed total', r.total, 0.005],
     ['the line items', r.items.length ? round2(r.items.reduce((a, it) => a + it.price, 0)) : null, 0.02],
     ['cash paid − change', change > 0 && cashPaid > change ? round2(cashPaid - change) : null, 0.005],
+    // The most common misread: the cash handed over taken as the total, and the change read correctly (sometimes into the
+    // cashPaid field). Alone this is one vote against the printed total's one, so it needs the items or VAT to win.
+    ['the printed total read as the cash handed over, minus the change', (() => {
+      const c = change > 0 ? change : cashPaid;
+      return c > 0 && c < r.total ? round2(r.total - c) : null;
+    })(), 0.005],
     ['the VAT (at 20%)', r.vat > 0 ? round2(r.vat * 6) : null, 0.04],
   ];
   const agree = (v: number) => sources.filter(([, x, tol]) => x != null && Math.abs(x - v) <= tol);

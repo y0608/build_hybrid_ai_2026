@@ -128,6 +128,9 @@ export async function extract(model: GenerativeModel, file: Blob, onDevice: bool
   const { cashPaid, change, ...receipt }: Receipt & { cashPaid: number; change: number } = JSON.parse(result.response.text());
   let correction: string | undefined;
   if (cashPaid > 0) receipt.paymentMethod = 'cash';
+  // Sometimes read from "ЗДДС №: BG…" with the country prefix.
+  receipt.eik = receipt.eik.replace(/^BG/i, '').replace(/\s/g, '');
+  receipt.eik = receipt.eik.replace(/^BG/i, '').replace(/\s/g, ''); // sometimes read from "ЗДДС №: BG…"
   // A dropped quantity line: "3.000 x 2.15 → 6.45" read as 1 × 2.15 = 6.45. The line total ÷ unit price gives the quantity.
   for (const it of receipt.items) {
     const n = it.unitPrice ? it.price / it.unitPrice : 0;

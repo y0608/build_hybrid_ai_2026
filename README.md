@@ -98,7 +98,12 @@ field. Cloud results (`gemini-3.5-flash-lite`):
 | Very bad | 47 % | 77 % | 87 % | 93 % | 57 % | 1 of 30 |
 
 On very bad photos the checks do their job: most misreads (an EIK digit, a price) fail a check and are flagged for review
-instead of being saved as correct. Run it with `node tools/lab.mjs generate`, then `node tools/lab.mjs run cloud`; on-device
+instead of being saved as correct.
+
+On-device (Gemini Nano, CPU, 28 short and medium Bulgarian receipts, good and fair photos), after four measured rounds of
+prompt and check changes: about 12 s per receipt, EIK 93 %, date 96 %, total 86 % (with the total vote), line items 46 %.
+Nano reads the header well but often shifts item prices by a line on longer receipts; those receipts fail the item checks
+and are re-read in the cloud. Short receipts typically stay on-device. Run it with `node tools/lab.mjs generate`, then `node tools/lab.mjs run cloud`; on-device
 runs happen in your own Chrome via `node tools/lab.mjs serve` (headless Chrome can't run Gemini Nano).
 
 Test receipts: `tools/receipt-maker.html` (run `npm run dev` and open `/tools/receipt-maker.html`) generates fictional
