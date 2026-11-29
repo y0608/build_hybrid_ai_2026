@@ -80,10 +80,11 @@ export async function toJpegBase64(file: Blob, maxSide = 1500, quality = 0.85): 
 }
 
 // The on-device vision encoder squeezes each image into a small square, which makes a tall receipt unreadable.
-// Cut it into near-square tiles (slight overlap so no line is split) and boost contrast for faded thermal print.
-export async function toDeviceTiles(file: Blob): Promise<string[]> {
+// Cut it into tiles (slight overlap so no line is split) and boost contrast for faded thermal print.
+// `aspect`: tile height ÷ width; below 1 gives strips of a few lines each (max 8 tiles).
+export async function toDeviceTiles(file: Blob, aspect = 1): Promise<string[]> {
   const bitmap = await createImageBitmap(file);
-  const n = Math.min(4, Math.max(1, Math.ceil(bitmap.height / bitmap.width - 0.2)));
+  const n = Math.min(4 / aspect, Math.max(1, Math.ceil(bitmap.height / (bitmap.width * aspect) - 0.2)));
   const overlap = n > 1 ? bitmap.width * 0.1 : 0;
   const step = (bitmap.height - overlap) / n;
   return Array.from({ length: n }, (_, i) =>
@@ -109,8 +110,6 @@ export interface Extraction {
   correction?: string;
   /** What the model read for cash paid and change (not saved; for the test lab). */
   cash?: { paid: number; change: number };
-  /** Two-step reading: the plain-text transcript of the photo (not saved; for the test lab). */
-  transcript?: string;
   seconds?: number;
 }
 
@@ -124,32 +123,13 @@ const imageParts = (images: string[]) =>
   images.map((data) => ({ type: 'inlineData' as const, inlineData: { data, mimeType: 'image/jpeg' } }));
 
 /** `onDevice`: the request will run on-device, so send tiles instead of one photo. */
-export async function extract(model: GenerativeModel, file: Blob, onDevice: boolean): Promise<Extraction> {
-  const images = onDevice ? await toDeviceTiles(file) : [await toJpegBase64(file)];
+export async function extract(model: GenerativeModel, file: Blob, onDevice: boolean, tileAspect = 1): Promise<Extraction> {
+  const images = onDevice ? await toDeviceTiles(file, tileAspect) : [await toJpegBase64(file)];
   const result = await model.generateContent([prompt(images.length), ...imageParts(images)]);
   return finish(result.response.text(), result.response.inferenceSource);
 }
 
-const transcribePrompt = (parts: number) => `Transcribe this Bulgarian fiscal receipt${
-  parts > 1 ? `, photographed in ${parts} parts from top to bottom (neighbouring parts overlap slightly: write each line once)` : ''
-}. Write every printed line on its own line, top to bottom, exactly as printed (Cyrillic, letter by letter, every digit).
-Keep a line's left text and its right-aligned amount on the same line. Output only the receipt text.`;
-
-/**
- * Two steps: transcribe the photo to plain text, then structure the text. Reading and lining up names, quantities and
- * prices at once is where a small model slips; reading text alone, and structuring text alone, it does well.
- */
-export async function extractTwoStep(textModel: GenerativeModel, model: GenerativeModel, file: Blob): Promise<Extraction> {
-  const images = await toDeviceTiles(file);
-  const read = await textModel.generateContent([transcribePrompt(images.length), ...imageParts(images)]);
-  const transcript = read.response.text();
-  const result = await model.generateContent(
-    prompt().replace('this Bulgarian fiscal receipt', 'the Bulgarian fiscal receipt text below') + `\n\nReceipt text:\n${transcript}`,
-  );
-  return { ...finish(result.response.text(), result.response.inferenceSource), transcript };
-}
-
-// Post-processing shared by both: repairs for known misreads, then the total vote.
+// Post-processing: repairs for known misreads, then the total vote.
 function finish(json: string, inferenceSource?: 'on_device' | 'in_cloud'): Extraction {
   const { cashPaid, change, ...receipt }: Receipt & { cashPaid: number; change: number } = JSON.parse(json);
   let correction: string | undefined;

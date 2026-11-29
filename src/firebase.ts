@@ -34,21 +34,19 @@ export type DeviceStatus = 'available' | 'downloadable' | 'downloading' | 'unava
 export const deviceStatus = (): Promise<DeviceStatus> =>
   'LanguageModel' in self ? (self as any).LanguageModel.availability(createOptions) : Promise.resolve('unavailable');
 
-// `json: false` gives free text (the transcription step of two-step reading).
-const model = (mode: Mode, json = true) =>
+const model = (mode: Mode) =>
   getGenerativeModel(ai, {
     mode,
     onDeviceParams: {
       createOptions,
-      promptOptions: json ? { responseConstraint: RECEIPT_SCHEMA } : {},
+      promptOptions: { responseConstraint: RECEIPT_SCHEMA },
     },
     inCloudParams: {
       model: 'gemini-3.5-flash-lite',
-      generationConfig: json ? { responseMimeType: 'application/json', responseJsonSchema: RECEIPT_SCHEMA } : {},
+      generationConfig: { responseMimeType: 'application/json', responseJsonSchema: RECEIPT_SCHEMA },
     },
   });
 
 export const hybridModel = model(InferenceMode.PREFER_ON_DEVICE);
 export const deviceModel = model(InferenceMode.ONLY_ON_DEVICE);
 export const cloudModel = model(InferenceMode.ONLY_IN_CLOUD);
-export const deviceTextModel = model(InferenceMode.ONLY_ON_DEVICE, false);

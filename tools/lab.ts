@@ -1,7 +1,7 @@
 // Reader test lab, driven by tools/lab.mjs through a headless browser (or by hand from the DevTools console).
 // makeCase: draws a fictional receipt photo with its ground truth. runCase: reads a photo with the app's own extract code.
-import { extract, extractTwoStep } from '../src/extract';
-import { cloudModel, deviceModel, deviceTextModel } from '../src/firebase';
+import { extract } from '../src/extract';
+import { cloudModel, deviceModel } from '../src/firebase';
 import { validate } from '../src/validate';
 import { drawPaper, mulberry32, photograph, PHOTO_PRESETS, receipt, type Lang, type Payment, type Settings } from './receipt-core';
 
@@ -24,23 +24,19 @@ async function makeCase(spec: CaseSpec) {
 }
 
 // device: tiles (as the app does on-device); device1: one image, to measure what tiling does;
-// device2: two steps (transcribe, then structure the text).
-type Mode = 'cloud' | 'device' | 'device1' | 'device2';
+// strips: tiles half as tall as wide, a few printed lines each.
+type Mode = 'cloud' | 'device' | 'device1' | 'strips';
 async function runCase(mode: Mode, jpeg: string) {
   const blob = await (await fetch(`data:image/jpeg;base64,${jpeg}`)).blob();
   const started = performance.now();
   try {
-    const e =
-      mode === 'device2'
-        ? await extractTwoStep(deviceTextModel, deviceModel, blob)
-        : await extract(mode === 'cloud' ? cloudModel : deviceModel, blob, mode === 'device');
+    const e = await extract(mode === 'cloud' ? cloudModel : deviceModel, blob, mode === 'device' || mode === 'strips', mode === 'strips' ? 0.5 : 1);
     const final = e.receipt;
     return {
       ms: Math.round(performance.now() - started),
       source: e.source,
       correction: e.correction ?? '',
       cash: e.cash,
-      transcript: e.transcript,
       receipt: final,
       issues: validate(final),
     };
