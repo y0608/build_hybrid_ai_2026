@@ -15,16 +15,21 @@ financial documents to a cloud OCR service is something many clients (and GDPR) 
 - **Import a batch of photos** (or scan one with the phone camera). Each receipt is read, checked and saved; you can keep
   working while the batch runs.
 - **Read on-device first.** In desktop Chrome, Gemini Nano reads the photo on your laptop; no cloud AI sees it.
-- **Checked, not trusted.** Every result goes through Bulgarian-specific checks: the EIK checksum, a real date,
-  VAT no more than 20 % of the net amount, a total above zero, each line's quantity × unit price matching its line total, and
-  the line items adding up to the total.
-  On-device results that fail are re-read in the cloud. Receipts that still fail are flagged **⚠️ Needs review**, shown first,
+- **Checked, not trusted.** Every result goes through Bulgarian-specific checks: the EIK checksum (and an EIK present on
+  Bulgarian receipts), a real date no more than a year old, VAT between the 9 % and 20 % rates, a total above zero, each
+  line's quantity × unit price matching its line total, the line items adding up to the total, and no total line read as
+  a product.
+- **Self-correcting.** A misread total is fixed when the other ways the receipt states it agree (see below), and the VAT is
+  recomputed from the printed rate; corrected receipts get a **✎ Total corrected** badge and the reason.
+  On-device results that still fail are re-read in the cloud. Receipts that still fail are flagged **⚠️ Needs review**, shown first,
   and the failing fields are highlighted in red in the review form.
 - **Private mode.** Switch it on and photos never leave the computer, even when a check fails (you fix the highlighted fields
   by hand instead), and they aren't archived to your account either.
 - **Clients and months.** Every receipt belongs to a client. The monthly summary shows the receipt count, total, VAT and net,
-  which is what goes into the client's VAT return.
-- **Every receipt shows where it was read:** 🔒 on-device or ☁️ cloud (with "retried" when the cloud re-read it), and how long it took.
+  which is what goes into the client's VAT return, how many receipts were read on-device vs in the cloud, and exports the
+  month as CSV for Bulgarian Excel (`;` separator, decimal comma, UTF-8 with BOM so Cyrillic opens correctly).
+- **Every receipt shows where it was read:** 🔒 on-device or ☁️ cloud, how long it took, and, when the cloud re-read it,
+  which check the on-device result failed.
 - **Installable** as an app (PWA). On a phone it is the same web app, reading in the cloud, handy for snapping a receipt on the go.
 
 ## How the hybrid inference works
@@ -144,7 +149,8 @@ Everything runs on the free Firebase **Spark** plan: no billing account, no Clou
 
 ## Roadmap
 
-- VAT purchase ledger export (дневник за покупките) with the 20 % / 9 % split, and CSV export for accounting software.
+- VAT purchase ledger export (дневник за покупките) with the 20 % / 9 % split, and import formats for Bulgarian
+  accounting software.
 - Firm workspaces shared by several accountants; clients uploading photos straight into their folder.
 - Projects or cost centres within a client.
 
