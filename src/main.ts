@@ -23,7 +23,7 @@ const importer = { queue: [] as { file: File; client: Client }[], current: '', d
 onAuthStateChanged(auth, (user) => {
   unwatch();
   if (user) {
-    account.innerHTML = `<span class="muted">${user.email}</span> <button class="secondary small" id="signout">Sign out</button>`;
+    account.innerHTML = `<button class="secondary small" id="signout">Sign out</button>`;
     account.querySelector<HTMLButtonElement>('#signout')!.onclick = () => signOut(auth);
     renderHome(user);
   } else {
