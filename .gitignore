@@ -4,3 +4,9 @@ dist
 samples/
 .firebase/
 *.log
+receipts_for_video/
+# Submission media: hosted on YouTube / uploaded to Devpost, not kept in the repo
+*.mp4
+docs/thumbnail.png
+docs/youtube-thumbnail.png
+docs/gallery/

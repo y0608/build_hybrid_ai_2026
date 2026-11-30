@@ -1,25 +1,40 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Everything lives under users/{uid}; only that signed-in user can touch it. Anything else is denied.
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
     match /users/{uid}/clients/{id} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
         && request.resource.data.name is string
-        && request.resource.data.name.size() > 0;
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 200;
     }
     match /users/{uid}/photos/{id} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['data'])
         && request.resource.data.data is string
         && request.resource.data.data.size() < 1000000;
     }
     match /users/{uid}/receipts/{id} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.clientId is string
-        && request.resource.data.total is number
-        && request.resource.data.vat is number
-        && request.resource.data.date is string;
+      function valid() {
+        let d = request.resource.data;
+        return d.clientId is string
+          && d.total is number
+          && d.vat is number
+          && d.date is string
+          && d.get('items', []) is list && d.get('items', []).size() <= 200;
+      }
+      allow read, delete: if isOwner(uid);
+      // source is the SDK's inferenceSource: set once when the receipt is read, never edited afterwards.
+      allow create: if isOwner(uid) && valid()
+        && request.resource.data.source in ['on_device', 'in_cloud'];
+      allow update: if isOwner(uid) && valid()
+        && request.resource.data.get('source', null) == resource.data.get('source', null);
     }
   }
 }

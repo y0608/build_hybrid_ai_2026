@@ -146,6 +146,11 @@ Everything runs on the free Firebase **Spark** plan: no billing account, no Clou
   in the cloud), Authentication, Firestore (offline cache), App Check, Hosting
 - [Vite](https://vite.dev/) + TypeScript, no UI framework
 - [vite-plugin-pwa](https://vite-pwa-org.netlify.app/) (Workbox) for the installable app
+- [Firebase Agent Skills](https://github.com/firebase/agent-skills) in our coding agent during development. The security-rules
+  auditor skill reviewed our owner-only Firestore rules. It found that the on-device/cloud source field could be changed after a
+  receipt was saved, and that some fields had no size limits. We fixed both and tested the rules in the Firestore emulator. The
+  AI Logic skill's App Check guidance was our checklist for the production setup (reCAPTCHA Enterprise, no debug tokens in the
+  build) before we switched on enforcement.
 
 ## Roadmap
 
