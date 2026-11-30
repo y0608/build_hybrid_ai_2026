@@ -11,7 +11,7 @@ All free tier, no billing account. Never add billing or upgrade to Blaze.
 - **App Check**: web app registered with the **Fraud Defense (reCAPTCHA Enterprise)** provider, using the site key below, TTL 1 h, risk Medium (0.5).
   - Debug tokens (one per browser profile) are registered under ⋮ → Manage debug tokens. They are printed in the DevTools console on localhost. Never commit them. Register one for Chrome (on-device testing) and one for Brave (cloud fallback testing).
   - Brave Shields can block the reCAPTCHA frame on the hosted site. If App Check fails there, turn Shields off for the site.
-  - Enforce: not switched on yet. Turn it on for AI Logic and Firestore before submitting.
+  - Enforce: on for Firebase AI Logic and Cloud Firestore.
 
 **Google Cloud console → Security → Fraud Defense**
 - Key `receipt-scanner-web` (Website): `6Lc-1zQuAAAAAMR0kDvKRIe1lHwoh9WpFqFGWme3` (a public key ID, also in `.env.local`).
